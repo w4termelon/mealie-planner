@@ -43,6 +43,7 @@ def plan_input(start: date, end: date, **overrides: Any) -> PlanInput:
         history={},
         filters=None,
         seed=1,
+        tag_dimension={},
     )
     if "members" not in overrides:
         overrides["members"] = (member(),)
