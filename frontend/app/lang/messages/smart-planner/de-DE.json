@@ -1,0 +1,63 @@
+{
+  "title": "Smart Planner",
+  "view-month": "Monat",
+  "view-week": "Woche",
+  "previous": "Zurück",
+  "next": "Weiter",
+  "today": "Heute",
+  "generate": "Erzeugen",
+  "shuffle": "Neu mischen",
+  "mood": "Stimmung",
+  "empty": "Für diesen Zeitraum ist noch nichts geplant. Mit „Erzeugen“ legst du einen Plan an.",
+  "kind": {
+    "cook": "Kochen",
+    "leftovers": "Reste",
+    "convenience": "Fertiggericht",
+    "eatOut": "Auswärts essen",
+    "takeout": "Essen bestellen",
+    "nobodyHome": "Niemand zu Hause",
+    "noMatch": "Kein Treffer"
+  },
+  "portions": "{count} Portionen",
+  "locked": "Gesperrt",
+  "missing-servings": "Keine Portionen angegeben",
+  "day": {
+    "lock": "Tag sperren",
+    "unlock": "Tag entsperren",
+    "note": "Notiz",
+    "swap-recipe": "Rezept tauschen",
+    "suggestions-empty": "Keine Vorschläge für diesen Tag.",
+    "set-kind": "Diesen Tag festlegen auf",
+    "lazy": "Fauler Tag",
+    "reset-kind": "Auf automatisch zurücksetzen",
+    "save": "Speichern"
+  },
+  "generate-dialog": {
+    "title": "Plan erzeugen",
+    "start": "Startdatum",
+    "length": "Dauer",
+    "weeks": "Wochen",
+    "months": "Monate",
+    "range": "Plant {from} bis {to}",
+    "replace-hint": "Nicht gesperrte Tage in diesem Zeitraum werden ersetzt.",
+    "submit": "Erzeugen"
+  },
+  "shuffle-confirm": "Alle nicht gesperrten Tage im angezeigten Zeitraum neu planen?",
+  "mood-dialog": {
+    "title": "Stimmung festlegen",
+    "date-from": "Von",
+    "date-to": "Bis",
+    "tags": "Stimmungs-Tags",
+    "ai-prompt": "Beschreibe deine Stimmung (optional)",
+    "ai-fallback": "Die KI konnte die Rezepte nicht bewerten, stattdessen wurden die Stimmungs-Tags verwendet.",
+    "submit": "Stimmung anwenden"
+  },
+  "error": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+  "filters": {
+    "favorites-only": "Nur Favoriten",
+    "effort": "Aufwand",
+    "effort-fast": "Schnell",
+    "effort-normal": "Normal",
+    "effort-elaborate": "Aufwendig"
+  }
+}

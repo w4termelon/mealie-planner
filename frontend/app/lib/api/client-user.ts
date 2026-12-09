@@ -24,6 +24,7 @@ import { GroupEventNotifierApi } from "./user/group-event-notifier";
 import { MealPlanRulesApi } from "./user/group-mealplan-rules";
 import { GroupDataSeederApi } from "./user/group-seeder";
 import { AIProvidersAPI } from "./user/group-ai-providers";
+import { SmartPlannerApi } from "./user/smart-planner";
 import type { ApiRequestInstance } from "~/lib/api/types/non-generated";
 
 export class UserApiClient {
@@ -42,6 +43,7 @@ export class UserApiClient {
   public register: RegisterAPI;
   public mealplans: MealPlanAPI;
   public mealplanRules: MealPlanRulesApi;
+  public smartPlanner: SmartPlannerApi;
   public email: EmailAPI;
   public bulk: BulkActionsAPI;
   public groupMigration: GroupMigrationApi;
@@ -73,6 +75,7 @@ export class UserApiClient {
     this.register = new RegisterAPI(requests);
     this.mealplans = new MealPlanAPI(requests);
     this.mealplanRules = new MealPlanRulesApi(requests);
+    this.smartPlanner = new SmartPlannerApi(requests);
 
     // Group
     this.groupMigration = new GroupMigrationApi(requests);

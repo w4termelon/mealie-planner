@@ -1,0 +1,33 @@
+const MAX_DAYS = 366;
+
+/** Local "YYYY-MM-DD" (toISOString would shift the day for users ahead of or behind UTC). */
+export function localDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function parseDate(date: string): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y!, m! - 1, d);
+}
+
+export function addDays(d: Date, days: number): Date {
+  const out = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  out.setDate(out.getDate() + days);
+  return out;
+}
+
+/** Last day of a plan of `count` weeks or months starting on `start`, capped at 366 days. */
+export function rangeEnd(start: string, count: number, unit: "weeks" | "months"): string {
+  const from = parseDate(start);
+  let to: Date;
+  if (unit === "weeks") {
+    to = addDays(from, count * 7 - 1);
+  }
+  else {
+    // same day next period, clamped (31 Jan + 1 month is 28 Feb), minus one day
+    const last = new Date(from.getFullYear(), from.getMonth() + count + 1, 0).getDate();
+    to = addDays(new Date(from.getFullYear(), from.getMonth() + count, Math.min(from.getDate(), last)), -1);
+  }
+  const cap = addDays(from, MAX_DAYS - 1);
+  return localDate(to > cap ? cap : to);
+}
