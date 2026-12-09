@@ -3,8 +3,8 @@
     <v-card v-if="day">
       <v-card-title>{{ dayLabel(day.date, locale) }} - {{ $t(`smart-planner.kind.${kindKey(day.kind)}`) }}</v-card-title>
       <v-card-text>
-        <v-text-field v-model="note" :label="$t('smart-planner.day.note')" />
-        <v-switch v-model="locked" :label="$t(locked ? 'smart-planner.day.lock' : 'smart-planner.day.unlock')" hide-details />
+        <v-text-field v-model="note" data-test="day-note" :label="$t('smart-planner.day.note')" />
+        <v-switch v-model="locked" data-test="day-lock" :label="$t(locked ? 'smart-planner.day.lock' : 'smart-planner.day.unlock')" hide-details />
 
         <div class="text-subtitle-2 mt-4">
           {{ $t("smart-planner.day.set-kind") }}
@@ -28,7 +28,7 @@
         </v-list>
       </v-card-text>
       <v-card-actions class="justify-end">
-        <v-btn color="primary" :loading="saving" @click="save">
+        <v-btn color="primary" data-test="day-save" :loading="saving" @click="save">
           {{ $t("smart-planner.day.save") }}
         </v-btn>
       </v-card-actions>
@@ -42,7 +42,7 @@ import SmartPlannerFilterPanel from "./SmartPlannerFilterPanel.vue";
 import { dayLabel } from "./date-utils";
 import { alert } from "~/composables/use-toast";
 import { useSmartPlannerFilters } from "~/composables/use-smart-planner-filters";
-import type { PlanDayOut, PlannerDayOverrideCreate, RecipeSummary } from "~/lib/api/types/smart-planner";
+import type { PlanDayOut, PlanDayPatch, PlannerDayOverrideCreate, RecipeSummary } from "~/lib/api/types/smart-planner";
 
 const props = defineProps<{ modelValue: boolean; day: PlanDayOut | null }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean]; "changed": [] }>();
@@ -103,7 +103,14 @@ async function run(call: () => Promise<{ error: unknown }>) {
   emit("update:modelValue", false);
 }
 
-const save = () => run(() => api.smartPlanner.patchDay(props.day!.date, { locked: locked.value, note: note.value }));
+// only changed fields: an unchanged note must not lock the day, and an explicit `locked` always wins
+function save() {
+  const body: PlanDayPatch = {};
+  if (note.value !== props.day!.note) body.note = note.value;
+  if (locked.value !== props.day!.locked) body.locked = locked.value;
+  if (!Object.keys(body).length) return emit("update:modelValue", false);
+  return run(() => api.smartPlanner.patchDay(props.day!.date, body));
+}
 const pick = (recipeId: string) => run(() => api.smartPlanner.patchDay(props.day!.date, { recipeId, locked: true }));
 const setKind = (kind: PlannerDayOverrideCreate["kind"]) =>
   run(() => api.smartPlanner.createOverride({ date: props.day!.date, kind, note: note.value }));

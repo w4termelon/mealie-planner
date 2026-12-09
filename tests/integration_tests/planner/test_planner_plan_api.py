@@ -591,5 +591,40 @@ def test_generate_and_shuffle_never_rewrite_past_days(api_client: TestClient, us
     assert stock["stock"] == 2  # deducted once
 
 
+def test_explicit_unlock_wins_over_an_unchanged_note(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    _generate(api_client, user)
+    assert api_client.patch(f"{PLAN}/2026-12-08", json={"note": "Guests"}, headers=user.token).json()["locked"]
+
+    resp = api_client.patch(f"{PLAN}/2026-12-08", json={"locked": False, "note": "Guests"}, headers=user.token)
+    assert resp.status_code == 200 and resp.json()["locked"] is False
+
+
+def test_saving_unchanged_fields_does_not_lock(api_client: TestClient, user: TestUser):
+    (member,) = _setup(api_client, user)
+    away = {"memberId": member["id"], "dateFrom": "2026-12-09", "dateTo": "2026-12-09"}
+    api_client.post(f"{HH}/attendance/exceptions", json=away, headers=user.token)
+    _generate(api_client, user)
+
+    for day in ("2026-12-08", "2026-12-09"):  # a leftovers day and a nobody_home day without entry
+        resp = api_client.patch(f"{PLAN}/{day}", json={"locked": False, "note": ""}, headers=user.token)
+        assert resp.status_code == 200 and resp.json()["locked"] is False
+
+
+def test_note_on_a_day_without_entry_is_kept(api_client: TestClient, user: TestUser):
+    (member,) = _setup(api_client, user)
+    away = {"memberId": member["id"], "dateFrom": "2026-12-09", "dateTo": "2026-12-09"}
+    api_client.post(f"{HH}/attendance/exceptions", json=away, headers=user.token)
+    _generate(api_client, user)
+
+    resp = api_client.patch(f"{PLAN}/2026-12-09", json={"note": "Visiting grandma"}, headers=user.token)
+    assert resp.status_code == 200
+    assert (resp.json()["kind"], resp.json()["note"], resp.json()["locked"]) == (
+        "nobody_home",
+        "Visiting grandma",
+        True,
+    )
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)
