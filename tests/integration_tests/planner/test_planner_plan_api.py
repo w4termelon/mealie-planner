@@ -626,5 +626,16 @@ def test_note_on_a_day_without_entry_is_kept(api_client: TestClient, user: TestU
     )
 
 
+def test_making_tonights_recipe_does_not_replace_it(api_client: TestClient, user: TestUser, monkeypatch):
+    _setup(api_client, user)
+    cook = _generate(api_client, user).json()[0]
+    _today(monkeypatch, date(2026, 12, 7))
+    url = api_routes.recipes_slug_last_made(cook["recipe"]["slug"])
+    assert api_client.patch(url, json={"timestamp": "2026-12-07T18:00:00"}, headers=user.token).status_code == 200
+
+    assert api_client.post(f"{HH}/convenience", json={"name": "Pizza"}, headers=user.token).status_code == 201
+    assert _plan(api_client, user)["2026-12-07"]["recipeId"] == cook["recipeId"]
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)
