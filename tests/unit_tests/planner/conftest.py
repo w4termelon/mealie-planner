@@ -1,12 +1,12 @@
 from dataclasses import replace
 from datetime import date
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from mealie.planner.engine.types import EngineSettings, Member, PlanInput, RecipeCandidate
 
 
-def member(factor: float = 1.0, user_id=None) -> Member:
+def member(factor: float = 1.0, user_id: UUID | None = None) -> Member:
     return Member(id=uuid4(), portion_factor=factor, user_id=user_id)
 
 
