@@ -1,9 +1,9 @@
 <template>
   <v-container class="lg-container">
-    <h1 class="text-h5 mb-2">
+    <SmartPlannerSubNav />
+    <h1 class="text-h5 mb-4">
       {{ $t("smart-planner.convenience.title") }}
     </h1>
-    <SmartPlannerSubNav />
 
     <v-card class="mb-6" data-test="convenience-form">
       <v-card-title>{{ $t("smart-planner.convenience.add") }}</v-card-title>

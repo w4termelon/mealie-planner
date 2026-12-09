@@ -1,6 +1,6 @@
 <template>
-  <v-tabs class="mb-4" density="compact" data-test="smart-planner-nav">
-    <v-tab v-for="item in items" :key="item.to" :to="item.to" exact>
+  <v-tabs :model-value="active" class="mb-4" density="compact" data-test="smart-planner-nav">
+    <v-tab v-for="item in items" :key="item.to" :value="item.to" :to="item.to" exact>
       {{ $t(item.label) }}
     </v-tab>
   </v-tabs>
@@ -16,4 +16,8 @@ const items = [
   { to: `${base}/convenience`, label: "smart-planner.nav.convenience" },
   { to: `${base}/settings`, label: "smart-planner.nav.settings" },
 ];
+
+// the tab of the current page (a trailing slash would otherwise match no tab)
+const route = useRoute();
+const active = computed(() => route.path.replace(/\/+$/, ""));
 </script>
