@@ -254,7 +254,15 @@ class PlanService:
         if note is not None and note != row.note:
             # the note lives in the entry, which only a locked day keeps (Ruling 14); explicit `locked` wins (Ruling 25)
             entry = self._own_entry(row) or self._new_entry(day)
+            if entry.recipe_id is None and entry.title in ("", entry.text):
+                # Mealie needs a recipe or a title on every entry, so a note-only entry shows its note as the title
+                entry.title = note
             entry.text, row.mealplan_entry = note, entry
+            if not entry.recipe_id and not entry.title:  # nothing left to show: the entry goes, the day stays
+                row.mealplan_entry = None
+                self.session.flush()  # detach before deleting, or models.py would lock the day as manual
+                if entry in self.session:
+                    self.session.delete(entry)
             if note and locked is None:
                 row.locked = True
         if locked is True:
@@ -339,7 +347,9 @@ class PlanService:
                 row.kind, row.recipe_id, row.cooked_on = "cook", entry.recipe_id, None
                 row.recipe_scale, row.convenience_item_id, row.convenience_units = entry.recipe_scale, None, 0
                 row.locked, row.source = True, "manual"
-            elif entry.recipe_id != expected_recipe or not _is_planner_title(row, entry.title, items):
+            elif entry.recipe_id != expected_recipe or not (
+                _is_planner_title(row, entry.title, items) or (entry.recipe_id is None and entry.title == entry.text)
+            ):  # a note-only entry shows its note as the title (see patch_day)
                 row.locked, row.source = True, "manual"
 
     def _run(self, segments: list[tuple[date, date, int]], filters: PlannerFilters | None) -> None:

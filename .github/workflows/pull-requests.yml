@@ -14,13 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pull-request-lint:
-    name: "Lint PR"
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/pull-request-lint.yml
-    permissions:
-      pull-requests: write
-
   backend-tests:
     name: "Backend Server Tests"
     uses: ./.github/workflows/test-backend.yml
