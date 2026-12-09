@@ -17,6 +17,8 @@ PlanSource = Literal["generated", "manual"]
 
 _FROM_ATTRS = ConfigDict(from_attributes=True)
 
+MAX_KEEPS_DAYS = 30
+
 
 def _default_effort_by_weekday() -> dict[str, list[Effort]]:
     return {str(d): ["fast", "normal"] if d < 5 else ["fast", "normal", "elaborate"] for d in range(7)}

@@ -665,5 +665,19 @@ def test_add_recipe_on_an_unplanned_date_creates_the_day(api_client: TestClient,
     assert (entry["id"], entry["recipeId"]) == (day["mealplanEntryId"], str(recipe.id))
 
 
+def test_generate_ending_mid_batch_replans_its_leftovers(api_client: TestClient, user: TestUser):
+    _setup(api_client, user, recipes=12)
+    days = _generate(api_client, user, seed=1).json()
+    assert [d["kind"] for d in days[:3]] == ["cook", "leftovers", "leftovers"]
+
+    resp = _generate(api_client, user, seed=2, **{"from": "2026-12-07", "to": "2026-12-08"})
+    assert resp.status_code == 200
+    plan = _plan(api_client, user)
+    cook = plan["2026-12-07"]
+    assert (plan["2026-12-09"]["kind"], plan["2026-12-09"]["recipeId"]) == ("leftovers", cook["recipeId"])
+    assert cook["recipeScale"] == 1.5  # still covers three days
+    assert _meal_on(api_client, user, "2026-12-09")["title"] == f"Leftovers: {cook['recipe']['name']}"
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)
