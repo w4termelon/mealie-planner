@@ -1,9 +1,9 @@
 <template>
   <v-container class="lg-container">
-    <h1 class="text-h5 mb-2">
+    <SmartPlannerSubNav />
+    <h1 class="text-h5 mb-4">
       {{ $t("smart-planner.attendance.title") }}
     </h1>
-    <SmartPlannerSubNav />
 
     <v-alert v-if="!members.length" type="info" variant="tonal" class="mb-4">
       {{ $t("smart-planner.attendance.no-members") }}

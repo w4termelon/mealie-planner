@@ -1,9 +1,9 @@
 <template>
   <v-container class="lg-container">
-    <h1 class="text-h5 mb-2">
+    <SmartPlannerSubNav />
+    <h1 class="text-h5 mb-4">
       {{ $t("smart-planner.settings.title") }}
     </h1>
-    <SmartPlannerSubNav />
 
     <section v-if="canManage" class="mb-8" data-test="section-household">
       <h2 class="text-h6 mb-2">
