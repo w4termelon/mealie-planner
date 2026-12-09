@@ -128,4 +128,6 @@ async function remove(id: string) {
   if (err) alert.error(apiErrorMessage(err, i18n.t("smart-planner.error")));
   await load();
 }
+
+onMounted(load);
 </script>

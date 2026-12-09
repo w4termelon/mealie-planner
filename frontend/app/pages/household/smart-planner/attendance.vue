@@ -80,7 +80,7 @@ async function load() {
     api.smartPlanner.getAttendancePattern(),
     api.smartPlanner.getAttendanceExceptions(),
   ]);
-  members.value = (m.data ?? []).filter(x => x.active);
+  members.value = m.data ?? [];
   pattern.value = p.data ?? [];
   exceptions.value = e.data ?? [];
 }

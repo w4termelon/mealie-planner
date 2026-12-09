@@ -162,6 +162,8 @@
     "keeps-days": "Keeps (days)",
     "batch-friendly": "Batch-friendly",
     "effort-override": "Effort",
-    "effort-auto": "Auto"
+    "effort-auto": "Auto",
+    "shopping-list": "Target shopping list",
+    "first-list": "First list"
   }
 }

@@ -162,6 +162,8 @@
     "keeps-days": "Haltbar (Tage)",
     "batch-friendly": "Zum Vorkochen",
     "effort-override": "Aufwand",
-    "effort-auto": "Automatisch"
+    "effort-auto": "Automatisch",
+    "shopping-list": "Ziel-Einkaufsliste",
+    "first-list": "Erste Liste"
   }
 }

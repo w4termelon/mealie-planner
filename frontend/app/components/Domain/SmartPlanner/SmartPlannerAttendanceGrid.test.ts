@@ -12,7 +12,17 @@ describe("SmartPlannerAttendanceGrid", () => {
   it("emits one row per member and weekday, defaulting to home", async () => {
     const members = [{ id: "m1", name: "Ann" }, { id: "m2", name: "Bob" }];
     const pattern = [{ memberId: "m2", weekday: 2, home: false }];
-    const w = mount(SmartPlannerAttendanceGrid, { props: { members, pattern } });
+    const w = mount(SmartPlannerAttendanceGrid, { props: { members, pattern },
+      global: {
+        stubs: {
+          "v-checkbox-btn": {
+            props: ["modelValue"],
+            emits: ["update:modelValue"],
+            template: `<input type="checkbox" :checked="modelValue" @change="$emit('update:modelValue', $event.target.checked)">`,
+          },
+        },
+      },
+    });
     await w.find("[data-test=attendance-m1-0]").setValue(false);
     await w.find("[data-test=attendance-save]").trigger("click");
 

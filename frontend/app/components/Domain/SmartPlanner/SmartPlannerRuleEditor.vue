@@ -76,6 +76,9 @@ watch(
   () => emit("update:rrule", buildRrule({ preset: preset.value, weekday: weekday.value, interval: interval.value, nth: nth.value })),
   { immediate: true },
 );
+watch(() => props.startDate, (d) => {
+  if (d && d !== onceDate.value) onceDate.value = d;
+});
 watch([preset, onceDate], () => {
   if (preset.value === "once" && onceDate.value) emit("update:startDate", onceDate.value);
 });
