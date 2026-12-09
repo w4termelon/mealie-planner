@@ -217,6 +217,7 @@ class PlannerMoodPeriodSave(PlannerMoodPeriodCreate, _HouseholdScope):
 
 class PlannerMoodPeriodOut(PlannerMoodPeriodSave, MealieOutModel):
     id: UUID4
+    ai_fallback: bool = False  # set on create/update: the AI was meant to rank but mood tags are used instead
     model_config = _FROM_ATTRS
 
 

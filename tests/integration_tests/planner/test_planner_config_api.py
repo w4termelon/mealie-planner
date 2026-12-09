@@ -200,3 +200,46 @@ def test_mutations_notify_config_changed(api_client: TestClient, unique_user: Te
     api_client.post(f"{HH}/overrides", json={"date": "2026-12-30", "kind": "cook"}, headers=unique_user.token)
     api_client.get(f"{HH}/overrides", headers=unique_user.token)
     assert [c.isoformat() for c in calls] == ["2026-12-30"]
+
+
+class _FakeAI:
+    mode = "ok"
+    calls = 0
+    ids: list = []
+
+    def __init__(self, repos):
+        pass
+
+    async def get_response(self, prompt, message, *, response_schema):
+        type(self).calls += 1
+        if type(self).mode == "fail":
+            raise RuntimeError("down")
+        return response_schema(recipe_ids=type(self).ids)
+
+
+def test_mood_ai_ranking_and_fallback(api_client: TestClient, unique_user: TestUser, monkeypatch):
+    from mealie.planner.routes import controller_config
+
+    monkeypatch.setattr(controller_config, "OpenAIService", _FakeAI)
+    recipe = unique_user.repos.recipes.create(
+        RecipeDraft(name=random_string(), user_id=unique_user.user_id, group_id=unique_user._group_id)
+    )
+    _FakeAI.ids, _FakeAI.calls = [recipe.id], 0
+    mood = {"dateFrom": "2026-12-01", "dateTo": "2026-12-07", "aiPrompt": "cozy"}
+
+    # AI disabled in the household settings: no call, no fallback notice
+    body = api_client.post(f"{HH}/moods", json=mood, headers=unique_user.token).json()
+    assert (_FakeAI.calls, body["aiFallback"], body["aiRanking"]) == (0, False, None)
+
+    settings = api_client.get(f"{HH}/settings", headers=unique_user.token).json()
+    api_client.put(f"{HH}/settings", json=settings | {"aiMoodEnabled": True}, headers=unique_user.token)
+
+    _FakeAI.mode = "fail"
+    body = api_client.post(f"{HH}/moods", json=mood, headers=unique_user.token).json()
+    assert (_FakeAI.calls, body["aiFallback"], body["aiRanking"]) == (1, True, None)
+
+    _FakeAI.mode = "ok"
+    resp = api_client.put(f"{HH}/moods/{body['id']}", json=mood, headers=unique_user.token)
+    assert (resp.json()["aiFallback"], resp.json()["aiRanking"]) == (False, [str(recipe.id)])
+    stored = next(m for m in api_client.get(f"{HH}/moods", headers=unique_user.token).json() if m["id"] == body["id"])
+    assert stored["aiRanking"] == [str(recipe.id)]
