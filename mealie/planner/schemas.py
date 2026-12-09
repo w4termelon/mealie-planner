@@ -1,7 +1,7 @@
 import datetime
 from typing import Literal
 
-from dateutil.rrule import rrulestr
+from dateutil.rrule import DAILY, MONTHLY, WEEKLY, YEARLY, rrulestr
 from pydantic import UUID4, ConfigDict, Field, field_serializer, model_validator
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
@@ -127,6 +127,12 @@ class PlannerAttendanceExceptionCreate(MealieModel):
     date_to: datetime.date
     home: bool = False
 
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.date_to < self.date_from:
+            raise ValueError("date_to must not be before date_from")
+        return self
+
 
 class PlannerAttendanceExceptionSave(PlannerAttendanceExceptionCreate, _HouseholdScope):
     pass
@@ -150,9 +156,14 @@ class PlannerEatOutRuleCreate(MealieModel):
     def _valid_rrule(self):
         # naive dtstart, as the engine uses: rejects UNTIL=...Z, which would fail every preview and plan run
         try:
-            rrulestr(self.rrule, dtstart=datetime.datetime.combine(self.start_date, datetime.time.min))
+            rr = rrulestr(self.rrule, dtstart=datetime.datetime.combine(self.start_date, datetime.time.min))
         except Exception as e:
             raise ValueError(f"invalid rrule: {e}") from e
+        # sub-daily frequencies would make every preview and plan run iterate millions of occurrences
+        if getattr(rr, "_freq", None) not in (DAILY, WEEKLY, MONTHLY, YEARLY):
+            raise ValueError("rrule frequency must be DAILY, WEEKLY, MONTHLY or YEARLY")
+        if self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must not be before start_date")
         return self
 
 
@@ -187,6 +198,12 @@ class PlannerMoodPeriodCreate(MealieModel):
     date_to: datetime.date
     mood_tag_ids: list[UUID4] = []
     ai_prompt: str | None = None
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.date_to < self.date_from:
+            raise ValueError("date_to must not be before date_from")
+        return self
 
 
 class PlannerMoodPeriodSave(PlannerMoodPeriodCreate, _HouseholdScope):

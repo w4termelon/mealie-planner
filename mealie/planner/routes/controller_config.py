@@ -190,7 +190,9 @@ class PlannerConfigController(BaseUserController):
         return out
 
     @router.get("/rules/{item_id}/preview", response_model=list[date])
-    def preview_rule(self, item_id: UUID4, count: int = 5, from_: date | None = Query(None, alias="from")):
+    def preview_rule(
+        self, item_id: UUID4, count: int = Query(5, ge=1, le=50), from_: date | None = Query(None, alias="from")
+    ):
         rule = self._one(self.planner.rules, item_id)
         engine_rule = EatOutRule(rule.kind, rule.rrule, rule.start_date, rule.end_date, rule.label)
         start = from_ or max(planner_today(), rule.start_date)

@@ -115,8 +115,18 @@ def _rule(rrule: str, start: str = "2026-12-01") -> dict:
 
 def test_invalid_rrule_rejected(api_client: TestClient, unique_user: TestUser):
     url = f"{HH}/rules"
-    for bad in ("FREQ=SOMETIMES", "FREQ=WEEKLY;UNTIL=20261231T000000Z"):
+    for bad in ("FREQ=SOMETIMES", "FREQ=WEEKLY;UNTIL=20261231T000000Z", "FREQ=SECONDLY", "FREQ=HOURLY"):
         assert api_client.post(url, json=_rule(bad), headers=unique_user.token).status_code == 422
+    backwards = _rule("FREQ=DAILY") | {"endDate": "2026-11-01"}
+    assert api_client.post(url, json=backwards, headers=unique_user.token).status_code == 422
+
+
+def test_reversed_date_ranges_rejected(api_client: TestClient, unique_user: TestUser):
+    member = _member(api_client, unique_user)
+    exc = {"memberId": member["id"], "dateFrom": "2026-12-05", "dateTo": "2026-12-01"}
+    assert api_client.post(f"{HH}/attendance/exceptions", json=exc, headers=unique_user.token).status_code == 422
+    mood = {"dateFrom": "2026-12-05", "dateTo": "2026-12-01"}
+    assert api_client.post(f"{HH}/moods", json=mood, headers=unique_user.token).status_code == 422
 
 
 def test_rule_preview_returns_next_five(api_client: TestClient, unique_user: TestUser):
@@ -126,6 +136,10 @@ def test_rule_preview_returns_next_five(api_client: TestClient, unique_user: Tes
 
     resp = api_client.get(f"{HH}/rules/{rule_id}/preview?count=5&from=2026-12-01", headers=unique_user.token)
     assert resp.json() == ["2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25", "2027-01-01"]
+
+    for bad_count in (0, -1, 51):
+        url = f"{HH}/rules/{rule_id}/preview?count={bad_count}"
+        assert api_client.get(url, headers=unique_user.token).status_code == 422
 
     # default start is max(today, rule start): with a far-future rule it begins at the rule start
     far = api_client.post(f"{HH}/rules", json=_rule("FREQ=DAILY", "2999-01-01"), headers=unique_user.token).json()
