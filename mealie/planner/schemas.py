@@ -267,11 +267,15 @@ class PlanDaySave(PlanDayCreate, _HouseholdScope):
 class PlanDayOut(PlanDaySave, MealieOutModel):
     id: UUID4
     recipe: RecipeSummary | None = None
+    note: str = ""
     model_config = _FROM_ATTRS
 
     @classmethod
     def loader_options(cls) -> list[LoaderOption]:
-        return [selectinload(PlannerPlanDay.recipe).options(*RecipeSummary.loader_options())]
+        return [
+            selectinload(PlannerPlanDay.recipe).options(*RecipeSummary.loader_options()),
+            selectinload(PlannerPlanDay.mealplan_entry),
+        ]
 
 
 # Household settings

@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from mealie.planner.routes import controller_config
+from mealie.planner.services.plan_service import PlanService
 from mealie.schema.recipe.recipe import RecipeDraft
 from mealie.schema.recipe.recipe_organizers import TagSave
 from tests.utils.factories import random_string
@@ -196,7 +196,7 @@ def test_convenience_adjust_never_below_zero(api_client: TestClient, unique_user
 
 def test_mutations_notify_config_changed(api_client: TestClient, unique_user: TestUser, monkeypatch):
     calls = []
-    monkeypatch.setattr(controller_config, "on_config_changed", calls.append)
+    monkeypatch.setattr(PlanService, "recalculate_from", lambda _self, day: calls.append(day))
     api_client.post(f"{HH}/overrides", json={"date": "2026-12-30", "kind": "cook"}, headers=unique_user.token)
     api_client.get(f"{HH}/overrides", headers=unique_user.token)
     assert [c.isoformat() for c in calls] == ["2026-12-30"]
