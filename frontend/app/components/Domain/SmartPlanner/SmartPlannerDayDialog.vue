@@ -77,9 +77,9 @@ async function loadSuggestions() {
 
 watch(
   () => [props.modelValue, props.day?.date] as const,
-  ([open, date], [, prevDate]) => {
+  ([open, date], old) => {
     if (!open || !props.day) return;
-    if (date !== prevDate) filters.clear(); // the filter watcher below reloads when this changed anything
+    if (date !== old?.[1]) filters.clear(); // the filter watcher below reloads when this changed anything
     note.value = props.day.note;
     locked.value = props.day.locked;
     loadSuggestions();
