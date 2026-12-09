@@ -142,8 +142,8 @@ def test_same_seed_gives_same_plan(api_client: TestClient, user: TestUser):
 
 def test_edit_in_mealie_planner_locks_day(api_client: TestClient, user: TestUser):
     _setup(api_client, user)
-    new_recipe = _recipe(user)
     _generate(api_client, user)
+    new_recipe = _recipe(user)  # created after generating, so the plan cannot use it
     entry = _meal_on(api_client, user, "2026-12-07")
     assert entry["recipeId"] != str(new_recipe.id)
 
@@ -449,7 +449,7 @@ def test_unlocking_drift_locked_day_replans_it(api_client: TestClient, user: Tes
     day = resp.json()
     assert (day["locked"], day["source"]) == (False, "generated")
     replanned = _meal_on(api_client, user, "2026-12-08")
-    assert replanned["id"] != entry["id"] and replanned["title"] != "Pizza with friends"
+    assert replanned["title"].startswith("Leftovers: ")  # the whole batch is re-planned; SQLite may reuse the id
 
     _generate(api_client, user)
     assert _plan(api_client, user)["2026-12-08"]["locked"] is False
@@ -462,17 +462,73 @@ def test_entry_in_another_household_is_left_alone(
     _setup(api_client, unique_user)
     assert _generate(api_client, unique_user, **week).status_code == 200
     entry = _meal_on_range(api_client, unique_user, "2026-12-15", week)
+    locked_entry = _meal_on_range(api_client, unique_user, "2026-12-17", week)
+    resp = api_client.patch(f"{PLAN}/2026-12-17", json={"locked": True}, headers=unique_user.token)
+    assert resp.status_code == 200
 
     # the entry's household follows its user: as if the user had moved to household B
-    session.execute(update(GroupMealPlan).where(GroupMealPlan.id == entry["id"]).values(user_id=h2_user.user_id))
+    moved = [entry["id"], locked_entry["id"]]
+    session.execute(update(GroupMealPlan).where(GroupMealPlan.id.in_(moved)).values(user_id=h2_user.user_id))
     session.commit()
 
     assert _generate(api_client, unique_user, **week).status_code == 200
-    day = _plan(api_client, unique_user, week["from"], week["to"])["2026-12-15"]
-    assert (day["locked"], day["source"], day["mealplanEntryId"]) == (True, "manual", None)
-    theirs = _meal_on_range(api_client, h2_user, "2026-12-15", week)
-    assert (theirs["id"], theirs["title"], theirs["recipeId"]) == (entry["id"], entry["title"], entry["recipeId"])
-    assert all(e["id"] != entry["id"] for e in _meals(api_client, unique_user, week["from"], week["to"]))
+    plan = _plan(api_client, unique_user, week["from"], week["to"])
+    assert (plan["2026-12-15"]["locked"], plan["2026-12-15"]["source"]) == (True, "manual")
+    assert plan["2026-12-15"]["mealplanEntryId"] is None
+    assert (plan["2026-12-17"]["locked"], plan["2026-12-17"]["mealplanEntryId"]) == (True, None)  # locked: detached too
+    for before in (entry, locked_entry):
+        theirs = _meal_on_range(api_client, h2_user, before["date"], week)
+        assert (theirs["id"], theirs["title"], theirs["recipeId"]) == (
+            before["id"],
+            before["title"],
+            before["recipeId"],
+        )
+    assert all(e["id"] not in moved for e in _meals(api_client, unique_user, week["from"], week["to"]))
+
+
+def test_recalculation_replans_the_whole_batch(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    days = _generate(api_client, user).json()
+    assert [d["kind"] for d in days[:3]] == ["cook", "leftovers", "leftovers"]
+    assert days[0]["recipeScale"] == 1.5  # 3 portions / 2 servings
+
+    other = next(r["id"] for r in api_client.get(f"{PLAN}/2026-12-09/suggestions", headers=user.token).json())
+    resp = api_client.patch(f"{PLAN}/2026-12-09", json={"recipeId": other}, headers=user.token)
+    assert resp.status_code == 200
+
+    plan = _plan(api_client, user)
+    assert (plan["2026-12-07"]["kind"], plan["2026-12-07"]["recipeScale"]) == ("cook", 1.0)  # now covers 2 days
+    assert plan["2026-12-08"]["kind"] == "leftovers"
+    assert _meal_on(api_client, user, "2026-12-07")["recipeScale"] == 1.0
+
+
+def test_patch_recipe_and_note_on_day_without_entry(api_client: TestClient, user: TestUser):
+    (member,) = _setup(api_client, user)
+    away = {"memberId": member["id"], "dateFrom": "2026-12-09", "dateTo": "2026-12-09"}
+    api_client.post(f"{HH}/attendance/exceptions", json=away, headers=user.token)
+    _generate(api_client, user)
+    recipe = _recipe(user)
+
+    body = {"recipeId": str(recipe.id), "note": "Cooking for the neighbours"}
+    resp = api_client.patch(f"{PLAN}/2026-12-09", json=body, headers=user.token)
+    assert resp.status_code == 200
+    day = resp.json()
+    assert (day["kind"], day["recipeId"], day["note"], day["locked"]) == ("cook", str(recipe.id), body["note"], True)
+    entry = _meal_on(api_client, user, "2026-12-09")
+    assert (entry["recipeId"], entry["text"]) == (str(recipe.id), body["note"])
+
+
+def test_recalculation_keeps_generation_boundaries(api_client: TestClient, user: TestUser):
+    _setup(api_client, user, recipes=12)
+    _generate(api_client, user, seed=1)
+    _generate(api_client, user, seed=2, **{"from": "2026-12-14", "to": "2026-12-20"})
+
+    resp = api_client.post(f"{HH}/overrides", json={"date": "2026-12-02", "kind": "lazy"}, headers=user.token)
+    assert resp.status_code == 201
+
+    plan = _plan(api_client, user, "2026-12-07", "2026-12-20")
+    assert (plan["2026-12-13"]["kind"], plan["2026-12-13"]["recipeScale"]) == ("cook", 0.5)  # its batch ends with it
+    assert plan["2026-12-14"]["kind"] == "cook"
 
 
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:

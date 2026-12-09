@@ -121,15 +121,21 @@ class PlanService:
     def recalculate_from(self, day: date) -> None:
         """Re-plans the stored plan days from `day` (or today, if later); dates without a stored day stay unplanned.
 
-        Each run of consecutive stored dates is planned on its own with the seed it was generated with, so
-        leftovers never reach into a gap. Without active members nothing changes (generate refuses too).
+        Each run of consecutive stored dates from one generation (same seed) is planned on its own with that
+        seed, so leftovers never reach into a gap. A start on a leftovers day whose cook day is not past moves
+        back to the cook day. Without active members nothing changes (generate refuses too).
         """
-        rows = plan_rows(self.prepos, max(day, planner_today()), date.max)
+        today = planner_today()
+        start = max(day, today)
+        first = next(iter(plan_rows(self.prepos, start, start)), None)
+        if first and first.kind == "leftovers" and first.cooked_on and first.cooked_on >= today:
+            start = first.cooked_on  # re-plan the whole batch, or its cook day would keep the full scale
+        rows = plan_rows(self.prepos, start, date.max)
         if not rows or not self._has_members():
             return
         segments: list[tuple[date, date, int]] = []
         for row in rows:
-            if segments and row.date == segments[-1][1] + timedelta(days=1):
+            if segments and row.date == segments[-1][1] + timedelta(days=1) and row.seed == segments[-1][2]:
                 segments[-1] = (segments[-1][0], row.date, segments[-1][2])
             else:
                 segments.append((row.date, row.date, row.seed))
@@ -140,6 +146,7 @@ class PlanService:
         try:
             self.recalculate_from(day)
         except Exception:
+            self.session.rollback()  # an aborted transaction (Postgres) would fail the caller's next read
             get_logger().exception("smart planner: recalculation from %s failed", day)
 
     def patch_day(self, day: date, recipe_id: UUID | None, locked: bool | None, note: str | None) -> PlanDayOut:
@@ -147,6 +154,7 @@ class PlanService:
         if row is None:
             raise HTTPException(404, detail=ErrorResponse.respond(message="Not found."))
         replan = False
+        batch_start = row.cooked_on if row.kind == "leftovers" and row.cooked_on else day
         if recipe_id is not None:  # the user's pick: a locked, manual cook day
             if recipe_id not in {r.id for r in load_recipes(self.prepos)}:
                 raise HTTPException(404, detail=ErrorResponse.respond(message="Recipe not found."))
@@ -168,7 +176,7 @@ class PlanService:
             replan = True
         self._commit()
         if replan:
-            self.recalculate_quietly(day)  # the day and its leftovers follow the change
+            self.recalculate_quietly(batch_start)  # the day's batch and its leftovers follow the change
         return self.get(day, day)[0]
 
     # internals
@@ -180,9 +188,14 @@ class PlanService:
             raise
 
     def _own_entry(self, row: PlannerPlanDay) -> GroupMealPlan | None:
-        """The day's Mealie entry if it still belongs to this household (its household follows its user)."""
+        """The day's Mealie entry if it still belongs to this household (its household follows its user).
+
+        An entry created in this session has no household yet (its user isn't loaded); it is ours.
+        """
         entry = row.mealplan_entry
-        return entry if entry is not None and entry.household_id == self.prepos.household_id else None
+        if entry is None:
+            return None
+        return entry if entry in self.session.new or entry.household_id == self.prepos.household_id else None
 
     def _hand_back(self, row: PlannerPlanDay) -> None:
         """Unlocking gives the day back to the planner: its entry goes, and the next run plans it afresh."""
@@ -225,11 +238,13 @@ class PlanService:
             if is_orphan(row):
                 row.locked = False
                 continue
-            if row.locked or row.mealplan_entry_id is None:
+            if row.mealplan_entry_id is None:
                 continue
             entry = self._own_entry(row)
             if entry is None or entry.date != row.date:  # gone, moved to another day or another household
                 row.locked, row.source, row.mealplan_entry = True, "manual", None
+                continue
+            if row.locked:
                 continue
             expected_recipe = row.recipe_id if row.kind == "cook" else None
             if entry.recipe_id is not None and entry.recipe_id != expected_recipe:
@@ -275,6 +290,7 @@ class PlanService:
         names = {r.id: r.name for r in inp.recipes}
         for d in days:
             if d.locked:
+                stored[d.date].seed = seed  # a range keeps the seed of the run that last planned it
                 self._refresh_locked(stored[d.date], d)
             else:
                 self._add_day(d, seed, names, items, labels)
