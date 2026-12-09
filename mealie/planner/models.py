@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, Boolean, Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint, orm
+from sqlalchemy import JSON, Boolean, Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint, event, orm
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mealie.db.models._model_base import BaseMixins, SqlAlchemyBase
@@ -294,3 +294,20 @@ class PlannerHouseholdSettings(SqlAlchemyBase, BaseMixins):
     @auto_init()
     def __init__(self, **_) -> None:
         pass
+
+
+@event.listens_for(orm.Session, "before_flush")
+def _lock_days_of_deleted_entries(session: orm.Session, _flush_context, _instances) -> None:
+    """A Mealie entry deleted outside the planner locks its plan day as manual, so it is not recreated (spec §5).
+
+    The day's `mealplan_entry_id` is nulled in the same flush, so this is the last moment the link is known.
+    The planner detaches its own rows from an entry before deleting it, so they are not caught here.
+    """
+    from mealie.db.models.household.mealplan import GroupMealPlan
+
+    with session.no_autoflush:
+        for obj in list(session.deleted):
+            if isinstance(obj, GroupMealPlan):
+                for day in obj.planner_plan_days:  # type: ignore[attr-defined]  # backref of PlannerPlanDay
+                    if day not in session.deleted:
+                        day.locked, day.source = True, "manual"

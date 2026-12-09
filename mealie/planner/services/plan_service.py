@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import select
 
+from mealie.core.root_logger import get_logger
 from mealie.db.models.household import GroupMealPlan
 from mealie.db.models.recipe.recipe import RecipeModel
 from mealie.planner.engine import generate as run_engine
@@ -105,44 +106,69 @@ class PlanService:
         return self._summaries([r.id for r in ranked])
 
     # writes
+    def _has_members(self) -> bool:
+        return any(mem.active for mem in self.prepos.members.get_all())
+
     def generate(self, start: date, end: date, filters: PlannerFilters | None, seed: int | None) -> list[PlanDayOut]:
-        if not any(mem.active for mem in self.prepos.members.get_all()):
+        if not self._has_members():
             raise HTTPException(422, detail=ErrorResponse.respond(message=NO_MEMBERS))
-        self._run(start, end, filters, random.randrange(SEED_LIMIT) if seed is None else seed)
+        self._run([(start, end, random.randrange(SEED_LIMIT) if seed is None else seed)], filters)
         return self.get(start, end)
 
     def shuffle(self, start: date, end: date) -> list[PlanDayOut]:
         return self.generate(start, end, None, None)
 
     def recalculate_from(self, day: date) -> None:
-        """Re-plans unlocked days from `day` (or today, if later) to the end of the stored plan."""
-        start = max(day, planner_today())
-        rows = plan_rows(self.prepos, start, date.max)
-        if rows:
-            self._run(start, rows[-1].date, None, rows[0].seed)  # same seed: unchanged inputs give the same days
+        """Re-plans the stored plan days from `day` (or today, if later); dates without a stored day stay unplanned.
+
+        Each run of consecutive stored dates is planned on its own with the seed it was generated with, so
+        leftovers never reach into a gap. Without active members nothing changes (generate refuses too).
+        """
+        rows = plan_rows(self.prepos, max(day, planner_today()), date.max)
+        if not rows or not self._has_members():
+            return
+        segments: list[tuple[date, date, int]] = []
+        for row in rows:
+            if segments and row.date == segments[-1][1] + timedelta(days=1):
+                segments[-1] = (segments[-1][0], row.date, segments[-1][2])
+            else:
+                segments.append((row.date, row.date, row.seed))
+        self._run(segments, None)
+
+    def recalculate_quietly(self, day: date) -> None:
+        """Recalculation after a write that is already saved: a failure is logged, never raised (Ruling 13)."""
+        try:
+            self.recalculate_from(day)
+        except Exception:
+            get_logger().exception("smart planner: recalculation from %s failed", day)
 
     def patch_day(self, day: date, recipe_id: UUID | None, locked: bool | None, note: str | None) -> PlanDayOut:
         row = next(iter(plan_rows(self.prepos, day, day)), None)
         if row is None:
             raise HTTPException(404, detail=ErrorResponse.respond(message="Not found."))
+        replan = False
         if recipe_id is not None:  # the user's pick: a locked, manual cook day
             if recipe_id not in {r.id for r in load_recipes(self.prepos)}:
                 raise HTTPException(404, detail=ErrorResponse.respond(message="Recipe not found."))
             row.kind, row.recipe_id, row.cooked_on, row.source, row.locked = "cook", recipe_id, None, "manual", True
             row.convenience_item_id, row.convenience_units = None, 0
             row.recipe_scale = row.recipe_scale or 1.0
-            entry = row.mealplan_entry or self._new_entry(day)
+            entry = self._own_entry(row) or self._new_entry(day)
             entry.recipe_id, entry.title, entry.recipe_scale = recipe_id, "", row.recipe_scale
             row.mealplan_entry = entry
-        if note is not None:
-            if row.mealplan_entry is None:
+            replan = True
+        if note is not None:  # the note lives in the entry, which only a locked day keeps (Ruling 14)
+            if (entry := self._own_entry(row)) is None:
                 raise HTTPException(422, detail=ErrorResponse.respond(message="This day has no meal plan entry."))
-            row.mealplan_entry.text = note
-        if locked is not None:
-            row.locked = locked
+            entry.text, row.locked = note, True
+        elif locked is True:
+            row.locked = True
+        elif locked is False and row.locked:
+            self._hand_back(row)
+            replan = True
         self._commit()
-        if recipe_id is not None:
-            self.recalculate_from(day)  # leftovers and scale follow the new recipe
+        if replan:
+            self.recalculate_quietly(day)  # the day and its leftovers follow the change
         return self.get(day, day)[0]
 
     # internals
@@ -152,6 +178,19 @@ class PlanService:
         except Exception:
             self.session.rollback()
             raise
+
+    def _own_entry(self, row: PlannerPlanDay) -> GroupMealPlan | None:
+        """The day's Mealie entry if it still belongs to this household (its household follows its user)."""
+        entry = row.mealplan_entry
+        return entry if entry is not None and entry.household_id == self.prepos.household_id else None
+
+    def _hand_back(self, row: PlannerPlanDay) -> None:
+        """Unlocking gives the day back to the planner: its entry goes, and the next run plans it afresh."""
+        entry = self._own_entry(row)
+        row.mealplan_entry, row.locked, row.source = None, False, "generated"
+        if entry is not None:
+            self.session.flush()  # detach before deleting, or models.py would lock the day again
+            self.session.delete(entry)
 
     def _new_entry(self, day: date) -> GroupMealPlan:
         entry = GroupMealPlan(
@@ -177,15 +216,19 @@ class PlanService:
         return out
 
     def _sync_drift(self, rows: list[PlannerPlanDay], items: dict[UUID, str]) -> None:
-        """Mirror edits made in Mealie's own planner: an edited or deleted entry locks its day as manual."""
+        """Mirror edits made in Mealie's own planner: an edited or vanished entry locks its day as manual.
+
+        Entries deleted through Mealie lock their day as they are deleted (see models.py); here only linked
+        rows are compared. An entry now in another household is detached, never changed or deleted.
+        """
         for row in rows:
             if is_orphan(row):
                 row.locked = False
                 continue
-            if row.locked or row.kind == "nobody_home":
+            if row.locked or row.mealplan_entry_id is None:
                 continue
-            entry = row.mealplan_entry
-            if entry is None or entry.date != row.date:  # deleted (or moved away): not recreated
+            entry = self._own_entry(row)
+            if entry is None or entry.date != row.date:  # gone, moved to another day or another household
                 row.locked, row.source, row.mealplan_entry = True, "manual", None
                 continue
             expected_recipe = row.recipe_id if row.kind == "cook" else None
@@ -196,44 +239,54 @@ class PlanService:
             elif entry.recipe_id != expected_recipe or not _is_planner_title(row, entry.title, items):
                 row.locked, row.source = True, "manual"
 
-    def _run(self, start: date, end: date, filters: PlannerFilters | None, seed: int) -> None:
+    def _run(self, segments: list[tuple[date, date, int]], filters: PlannerFilters | None) -> None:
+        """Plans each (start, end, seed) segment; all of them in one transaction."""
         try:
             items = {c.id: c.name for c in self.prepos.convenience.get_all()}
-            rows = plan_rows(self.prepos, start, end)
-            self._sync_drift(rows, items)
-            self.session.flush()
-
-            inp = load_input(self.prepos, self.repos, start, end, filters, seed)
-            days = run_engine(inp)
-            labels = self._labels(inp)
-
-            stored = {row.date: row for row in rows}
-            kept = {d.date for d in days if d.locked}  # the engine re-plans locked days it can't honour
-            for row in rows:
-                if row.date not in kept:
-                    if row.mealplan_entry is not None:
-                        self.session.delete(row.mealplan_entry)
-                    self.session.delete(row)
-            self.session.flush()  # free the (household, date) keys and entry positions before inserting
-
-            names = {r.id: r.name for r in inp.recipes}
-            for d in days:
-                if d.locked:
-                    self._refresh_locked(stored[d.date], d)
-                else:
-                    self._add_day(d, seed, names, items, labels)
+            for start, end, seed in segments:
+                self._plan_segment(start, end, filters, seed, items)
             self.session.commit()
         except Exception:
             self.session.rollback()
             raise
+
+    def _plan_segment(
+        self, start: date, end: date, filters: PlannerFilters | None, seed: int, items: dict[UUID, str]
+    ) -> None:
+        rows = plan_rows(self.prepos, start, end)
+        self._sync_drift(rows, items)
+        self.session.flush()
+
+        inp = load_input(self.prepos, self.repos, start, end, filters, seed)
+        days = run_engine(inp)
+        labels = self._labels(inp)
+
+        stored = {row.date: row for row in rows}
+        kept = {d.date for d in days if d.locked}  # the engine re-plans locked days it can't honour
+        for row in rows:
+            if row.date not in kept:
+                entry = self._own_entry(row)
+                row.mealplan_entry = None  # detach first: see models.py
+                if entry is not None:
+                    self.session.delete(entry)
+                self.session.delete(row)
+        self.session.flush()  # free the (household, date) keys and entry positions before inserting
+
+        names = {r.id: r.name for r in inp.recipes}
+        for d in days:
+            if d.locked:
+                self._refresh_locked(stored[d.date], d)
+            else:
+                self._add_day(d, seed, names, items, labels)
+        self.session.flush()  # the next segment's history reads these rows
 
     def _refresh_locked(self, row: PlannerPlanDay, d: PlanDay) -> None:
         """A locked cook day keeps its recipe, but portions and scale follow the new coverage."""
         if row.kind != "cook":
             return
         row.portions, row.recipe_scale, row.flags = d.portions, d.recipe_scale, sorted(d.flags)
-        if row.mealplan_entry is not None and d.recipe_scale:
-            row.mealplan_entry.recipe_scale = d.recipe_scale
+        if (entry := self._own_entry(row)) is not None and d.recipe_scale:
+            entry.recipe_scale = d.recipe_scale
 
     def _add_day(
         self, d: PlanDay, seed: int, names: dict[UUID, str], items: dict[UUID, str], labels: dict[date, str]
