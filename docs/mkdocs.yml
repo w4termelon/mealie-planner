@@ -93,6 +93,8 @@ nav:
           - LDAP: "documentation/getting-started/authentication/ldap.md"
           - OpenID Connect: "documentation/getting-started/authentication/oidc-v2.md"
 
+      - Smart Planner: "documentation/smart-planner.md"
+
       - Community Guides:
           - Bring API without internet exposure: "documentation/community-guide/bring-api.md"
           - Automating Backups with n8n: "documentation/community-guide/n8n-backup-automation.md"
