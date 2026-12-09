@@ -1,5 +1,6 @@
 import random
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
 from uuid import UUID
@@ -14,6 +15,7 @@ from mealie.planner.engine import generate as run_engine
 from mealie.planner.engine.classify import members_home, rule_dates
 from mealie.planner.engine.recipes import eligible, matches_filters, score
 from mealie.planner.engine.types import PlanDay, PlanInput
+from mealie.planner.lang import all_planner_translators, planner_translator
 from mealie.planner.models import PlannerPlanDay
 from mealie.planner.repos import PlannerRepos
 from mealie.planner.schemas import MAX_KEEPS_DAYS, PlanDayOut, PlannerFilters
@@ -28,41 +30,43 @@ from mealie.schema.user.user import PrivateUser
 
 NO_MEMBERS = "smart-planner.no-members"
 
-_FIXED_TITLES = {"eat_out": "Eat out", "takeout": "Takeout", "no_match": "Planner: no matching recipe"}
-_LEFTOVERS = "Leftovers: "
-_BUY = "Buy convenience food"
+_TITLE = "entry-title."
 
 
-def _title(kind: str, recipe_name: str, item_name: str | None, label: str) -> str:
-    """The Mealie entry title of a plan day (spec §4); cook entries link the recipe and need none."""
+def _title(t: Callable[..., str], kind: str, recipe_name: str, item_name: str | None, label: str) -> str:
+    """The Mealie entry title of a plan day in the user's language (spec §4); cook entries link the recipe and need
+    none."""
     if kind == "leftovers":
-        return _LEFTOVERS + recipe_name
+        return t(_TITLE + kind, recipe=recipe_name)
     if kind == "convenience":
-        return item_name or _BUY
+        return item_name or t(_TITLE + kind)
     if kind in ("eat_out", "takeout"):
-        return f"{_FIXED_TITLES[kind]}: {label}" if label else _FIXED_TITLES[kind]
-    return _FIXED_TITLES.get(kind, "")
+        return f"{t(_TITLE + kind)}: {label}" if label else t(_TITLE + kind)
+    return t(_TITLE + kind) if kind == "no_match" else ""
 
 
 def _is_planner_title(row: PlannerPlanDay, title: str, items: dict[UUID, str]) -> bool:
-    """Whether `title` is one the planner wrote for this day. Recipe, item, rule and override names can change
-    after the entry was written, so only the fixed part of the title is compared."""
-    if row.kind == "leftovers":
-        return title.startswith(_LEFTOVERS)
+    """Whether `title` is one the planner wrote for this day, in any language. Recipe, item, rule and override names
+    can change after the entry was written, so only the fixed part of the title is compared."""
     if row.kind == "convenience":
         item_gone = row.convenience_item_id is not None and row.convenience_item_id not in items
-        return item_gone or title == _BUY or title in items.values()
-    if row.kind in ("eat_out", "takeout"):
-        base = _FIXED_TITLES[row.kind]
-        return title == base or title.startswith(f"{base}: ")
-    return title == _FIXED_TITLES.get(row.kind, "")
+        if item_gone or title in items.values():
+            return True
+    if row.kind not in ("leftovers", "convenience", "eat_out", "takeout", "no_match"):
+        return title == ""
+    for translator in all_planner_translators():
+        fixed = translator.t(_TITLE + row.kind, recipe="")  # "Leftovers: " keeps only its prefix
+        if title == fixed or title.startswith(fixed if row.kind == "leftovers" else f"{fixed}: "):
+            return True
+    return False
 
 
 class PlanService:
-    def __init__(self, prepos: PlannerRepos, repos: AllRepositories, user: PrivateUser) -> None:
+    def __init__(self, prepos: PlannerRepos, repos: AllRepositories, user: PrivateUser, locale: str = "en-US") -> None:
         self.prepos = prepos
         self.repos = repos
         self.user = user
+        self.t: Callable[..., str] = planner_translator(locale).t  # entry titles are written in the user's language
         self.session = prepos.session
 
     # reads
@@ -418,7 +422,7 @@ class PlanService:
             else:
                 item = items.get(d.convenience_item_id) if d.convenience_item_id else None
                 entry.title = _title(
-                    d.kind, names.get(d.recipe_id, "") if d.recipe_id else "", item, labels.get(d.date, "")
+                    self.t, d.kind, names.get(d.recipe_id, "") if d.recipe_id else "", item, labels.get(d.date, "")
                 )
             row.mealplan_entry = entry
         self.session.add(row)

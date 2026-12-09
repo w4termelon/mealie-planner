@@ -155,6 +155,8 @@ Household-scoped tables (every row carries `household_id`; access is limited to 
 | `no_match` | title "Planner: no matching recipe" |
 | `nobody_home` | no entry |
 
+Titles are localized: they are written in the language of the user whose request planned the day (Mealie's `Accept-Language`, falling back to English), from the planner's own backend strings in `mealie/planner/lang/` (`en-US`, `de-DE`). The English titles above are the `en-US` strings. Drift detection accepts the fixed title parts of every bundled language.
+
 Entries are created under the user who triggered generation. Entries created by the daily job use the household's first member with household-manage permission.
 
 ## 5. Plan generator

@@ -20,7 +20,8 @@ router = UserAPIRouter(prefix="/households/smart-planner", tags=["Households: Sm
 class PlannerPlanController(BaseUserController):
     @cached_property
     def service(self) -> PlanService:
-        return PlanService(PlannerRepos(self.session, self.group_id, self.household_id), self.repos, self.user)
+        prepos = PlannerRepos(self.session, self.group_id, self.household_id)
+        return PlanService(prepos, self.repos, self.user, self.locale_config.key)
 
     @router.get("/plan", response_model=list[PlanDayOut])
     def get_plan(self, start: date = Query(alias="from"), end: date = Query(alias="to")):
