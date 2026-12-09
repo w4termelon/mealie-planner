@@ -1,0 +1,63 @@
+{
+  "title": "Smart Planner",
+  "view-month": "Month",
+  "view-week": "Week",
+  "previous": "Previous",
+  "next": "Next",
+  "today": "Today",
+  "generate": "Generate",
+  "shuffle": "Shuffle",
+  "mood": "Mood",
+  "empty": "Nothing planned for this period yet. Use Generate to create a plan.",
+  "kind": {
+    "cook": "Cook",
+    "leftovers": "Leftovers",
+    "convenience": "Convenience",
+    "eatOut": "Eat out",
+    "takeout": "Takeout",
+    "nobodyHome": "Nobody home",
+    "noMatch": "No match"
+  },
+  "portions": "{count} portions",
+  "locked": "Locked",
+  "missing-servings": "No servings set",
+  "day": {
+    "lock": "Lock day",
+    "unlock": "Unlock day",
+    "note": "Note",
+    "swap-recipe": "Swap recipe",
+    "suggestions-empty": "No suggestions for this day.",
+    "set-kind": "Set this day to",
+    "lazy": "Lazy day",
+    "reset-kind": "Reset to automatic",
+    "save": "Save"
+  },
+  "generate-dialog": {
+    "title": "Generate plan",
+    "start": "Start date",
+    "length": "Length",
+    "weeks": "weeks",
+    "months": "months",
+    "range": "Plans {from} to {to}",
+    "replace-hint": "Unlocked days in this range are replaced.",
+    "submit": "Generate"
+  },
+  "shuffle-confirm": "Re-plan all unlocked days in the shown range?",
+  "mood-dialog": {
+    "title": "Set a mood",
+    "date-from": "From",
+    "date-to": "To",
+    "tags": "Mood tags",
+    "ai-prompt": "Describe your mood (optional)",
+    "ai-fallback": "The AI could not rank recipes, so the mood tags were used instead.",
+    "submit": "Apply mood"
+  },
+  "error": "Something went wrong. Please try again.",
+  "filters": {
+    "favorites-only": "Favorites only",
+    "effort": "Effort",
+    "effort-fast": "Fast",
+    "effort-normal": "Normal",
+    "effort-elaborate": "Elaborate"
+  }
+}
