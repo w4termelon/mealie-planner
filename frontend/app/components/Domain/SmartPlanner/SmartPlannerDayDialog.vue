@@ -1,7 +1,7 @@
 <template>
   <v-dialog :model-value="modelValue" max-width="640" scrollable @update:model-value="emit('update:modelValue', $event)">
     <v-card v-if="day">
-      <v-card-title>{{ day.date }} - {{ $t(`smart-planner.kind.${kindKey(day.kind)}`) }}</v-card-title>
+      <v-card-title>{{ dayLabel(day.date, locale) }} - {{ $t(`smart-planner.kind.${kindKey(day.kind)}`) }}</v-card-title>
       <v-card-text>
         <v-text-field v-model="note" :label="$t('smart-planner.day.note')" />
         <v-switch v-model="locked" :label="$t(locked ? 'smart-planner.day.lock' : 'smart-planner.day.unlock')" hide-details />
@@ -48,6 +48,7 @@
 
 <script setup lang="ts">
 import { useUserApi } from "~/composables/api";
+import { dayLabel } from "./date-utils";
 import { alert } from "~/composables/use-toast";
 import type { PlanDayOut, PlannerDayOverrideCreate, PlannerFilters, RecipeSummary } from "~/lib/api/types/smart-planner";
 
@@ -56,6 +57,7 @@ const emit = defineEmits<{ "update:modelValue": [value: boolean]; "changed": [] 
 
 const api = useUserApi();
 const i18n = useI18n();
+const { locale } = i18n;
 
 const OVERRIDE_KINDS: PlannerDayOverrideCreate["kind"][] = ["lazy", "eat_out", "takeout", "cook"];
 const EFFORTS = ["fast", "normal", "elaborate"] as const;
@@ -71,18 +73,25 @@ function kindKey(kind: string) {
   return kind.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
 }
 
+let latestRequest = 0;
 async function loadSuggestions() {
   if (!props.day) return;
+  const request = ++latestRequest;
   loading.value = true;
   const { data } = await api.smartPlanner.suggestions(props.day.date, filters);
+  if (request !== latestRequest) return; // a newer request owns the list and the loading state
   suggestions.value = data ?? [];
   loading.value = false;
 }
 
 watch(
   () => [props.modelValue, props.day?.date] as const,
-  ([open]) => {
+  ([open, date], [, prevDate]) => {
     if (!open || !props.day) return;
+    if (date !== prevDate) {
+      filters.efforts = [];
+      filters.favoritesOnly = false;
+    }
     note.value = props.day.note;
     locked.value = props.day.locked;
     loadSuggestions();

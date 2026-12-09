@@ -31,3 +31,14 @@ export function rangeEnd(start: string, count: number, unit: "weeks" | "months")
   const cap = addDays(from, MAX_DAYS - 1);
   return localDate(to > cap ? cap : to);
 }
+
+export function dayLabel(date: string, locale: string): string {
+  return parseDate(date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** Every date from `from` to `to`, inclusive. */
+export function eachDate(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = parseDate(from); localDate(d) <= to; d = addDays(d, 1)) out.push(localDate(d));
+  return out;
+}

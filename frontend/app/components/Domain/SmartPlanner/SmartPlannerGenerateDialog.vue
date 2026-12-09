@@ -30,7 +30,7 @@ import { alert } from "~/composables/use-toast";
 import { addDays, localDate, rangeEnd } from "./date-utils";
 
 defineProps<{ modelValue: boolean }>();
-const emit = defineEmits<{ "update:modelValue": [value: boolean]; "generated": [] }>();
+const emit = defineEmits<{ "update:modelValue": [value: boolean]; "generated": [start: string] }>();
 
 const api = useUserApi();
 const i18n = useI18n();
@@ -56,7 +56,7 @@ async function submit() {
     alert.error(i18n.t("smart-planner.error"));
     return;
   }
-  emit("generated");
+  emit("generated", start.value);
   emit("update:modelValue", false);
 }
 </script>
