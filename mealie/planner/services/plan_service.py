@@ -169,11 +169,13 @@ class PlanService:
             entry.recipe_id, entry.title, entry.recipe_scale = recipe_id, "", row.recipe_scale
             row.mealplan_entry = entry
             replan = True
-        if note is not None:  # the note lives in the entry, which only a locked day keeps (Ruling 14)
-            if (entry := self._own_entry(row)) is None:
-                raise HTTPException(422, detail=ErrorResponse.respond(message="This day has no meal plan entry."))
-            entry.text, row.locked = note, True
-        elif locked is True:
+        if note is not None and note != row.note:
+            # the note lives in the entry, which only a locked day keeps (Ruling 14); explicit `locked` wins (Ruling 25)
+            entry = self._own_entry(row) or self._new_entry(day)
+            entry.text, row.mealplan_entry = note, entry
+            if note and locked is None:
+                row.locked = True
+        if locked is True:
             row.locked = True
         elif locked is False and row.locked:
             self._hand_back(row)
