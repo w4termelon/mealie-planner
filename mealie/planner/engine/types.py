@@ -120,3 +120,4 @@ class PlanInput:
     history: dict[UUID, tuple[date, ...]]
     filters: Filters | None
     seed: int
+    tag_dimension: dict[UUID, Dimension] = field(default_factory=dict)
