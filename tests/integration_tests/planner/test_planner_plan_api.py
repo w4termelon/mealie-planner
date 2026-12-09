@@ -600,6 +600,18 @@ def test_explicit_unlock_wins_over_an_unchanged_note(api_client: TestClient, use
     assert resp.status_code == 200 and resp.json()["locked"] is False
 
 
+def test_unlocked_note_only_entry_is_not_taken_for_a_mealie_edit(api_client: TestClient, user: TestUser):
+    (member,) = _setup(api_client, user)
+    away = {"memberId": member["id"], "dateFrom": "2026-12-09", "dateTo": "2026-12-09"}
+    api_client.post(f"{HH}/attendance/exceptions", json=away, headers=user.token)
+    _generate(api_client, user)
+    resp = api_client.patch(f"{PLAN}/2026-12-09", json={"locked": False, "note": "Guests"}, headers=user.token)
+    assert resp.json()["locked"] is False
+
+    _generate(api_client, user)
+    assert _plan(api_client, user)["2026-12-09"]["source"] == "generated"
+
+
 def test_saving_unchanged_fields_does_not_lock(api_client: TestClient, user: TestUser):
     (member,) = _setup(api_client, user)
     away = {"memberId": member["id"], "dateFrom": "2026-12-09", "dateTo": "2026-12-09"}
@@ -624,6 +636,17 @@ def test_note_on_a_day_without_entry_is_kept(api_client: TestClient, user: TestU
         "Visiting grandma",
         True,
     )
+    # Mealie needs a recipe or a title on every entry, so a note-only entry shows its note as the title
+    entry = _meal_on(api_client, user, "2026-12-09")
+    assert (entry["recipeId"], entry["title"], entry["text"]) == (None, "Visiting grandma", "Visiting grandma")
+
+    resp = api_client.patch(f"{PLAN}/2026-12-09", json={"note": "Grandma visits us"}, headers=user.token)
+    assert _meal_on(api_client, user, "2026-12-09")["title"] == "Grandma visits us"
+
+    # clearing the note leaves nothing for the entry to show, so it goes and the day stays locked
+    resp = api_client.patch(f"{PLAN}/2026-12-09", json={"note": ""}, headers=user.token)
+    assert (resp.json()["note"], resp.json()["locked"]) == ("", True)
+    assert [e for e in _meals(api_client, user) if e["date"] == "2026-12-09"] == []
 
 
 def test_making_tonights_recipe_does_not_replace_it(api_client: TestClient, user: TestUser, monkeypatch):
