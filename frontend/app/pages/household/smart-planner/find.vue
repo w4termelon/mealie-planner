@@ -1,5 +1,6 @@
 <template>
   <v-container class="lg-container">
+    <SmartPlannerSubNav />
     <div class="d-flex flex-wrap align-center ga-2 mb-4">
       <h1 class="text-h5">
         {{ $t("smart-planner.find.title") }}
@@ -46,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import SmartPlannerSubNav from "~/components/Domain/SmartPlanner/SmartPlannerSubNav.vue";
 import RecipeCard from "~/components/Domain/Recipe/RecipeCard.vue";
 import SmartPlannerFilterPanel from "~/components/Domain/SmartPlanner/SmartPlannerFilterPanel.vue";
 import { addDays, dayLabel, localDate } from "~/components/Domain/SmartPlanner/date-utils";
