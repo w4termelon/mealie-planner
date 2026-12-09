@@ -23,6 +23,7 @@ from mealie.core.settings import branding
 from mealie.core.settings.static import APP_VERSION
 from mealie.middleware.body_size_limit import BodySizeLimitMiddleware
 from mealie.middleware.locale_context import LocaleContextMiddleware
+from mealie.planner.services.daily import planner_daily
 from mealie.routes import router, spa, utility_routes
 from mealie.routes.handlers import register_debug_handler
 from mealie.routes.media import media_router
@@ -139,6 +140,7 @@ async def start_scheduler():
         tasks.purge_group_data_exports,
         tasks.create_mealplan_timeline_events,
         tasks.delete_old_checked_list_items,
+        planner_daily,
     )
 
     SchedulerRegistry.register_minutely(

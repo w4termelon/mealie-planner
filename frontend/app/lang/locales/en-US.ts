@@ -5,9 +5,11 @@ export default defineI18nLocale(async () => {
   const { default: unitNames } = await import(
     "../../../../mealie/repos/seed/resources/units/locales/en-US.json",
   );
+  const { default: smartPlannerEnUS } = await import("../messages/smart-planner/en-US.json");
   return {
     ...enUS,
     "unit-names": unitNames,
+    "smart-planner": smartPlannerEnUS,
     $vuetify,
   };
 });
