@@ -47,6 +47,9 @@ export interface PlanDayOut {
   id: string;
   recipe: RecipeSummary | null;
   note: string;
+  membersHome: string[];
+  convenienceItemName: string | null;
+  label: string;
 }
 export interface RecipeSummary {
   id: string;

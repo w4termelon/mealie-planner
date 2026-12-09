@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { beforeAll, describe, expect, it } from "vitest";
 import SmartPlannerCalendar from "./SmartPlannerCalendar.vue";
+import RecipeCardImage from "~/components/Domain/Recipe/RecipeCardImage.vue";
 import { i18n } from "~/tests/setup";
 import enUS from "~/lang/messages/smart-planner/en-US.json";
 import type { PlanDayOut } from "~/lib/api/types/smart-planner";
@@ -26,6 +27,9 @@ function day(date: string, overrides: Partial<PlanDayOut> = {}): PlanDayOut {
     id: date,
     recipe: null,
     note: "",
+    membersHome: [],
+    convenienceItemName: null,
+    label: "",
     ...overrides,
   };
 }
@@ -77,6 +81,24 @@ describe("SmartPlannerCalendar", () => {
     // no leading pad (Monday start); the Wednesday cell is third, i.e. the Wednesday column
     expect(cells).toHaveLength(3);
     expect(cells[2]!.find("[data-test=planner-day-2026-12-09]").exists()).toBe(true);
+  });
+
+  it("shows the recipe photo, who is home, the convenience item and the eat-out label", () => {
+    const recipe = { id: "r1", name: "Lasagne", image: "abc" } as PlanDayOut["recipe"];
+    const days = [
+      day("2026-12-07", { recipe, membersHome: ["Anna", "ben"] }),
+      day("2026-12-08", { kind: "convenience", convenienceItemName: "Frosta" }),
+      day("2026-12-09", { kind: "convenience" }),
+      day("2026-12-11", { kind: "takeout", label: "Pizza" }),
+    ];
+    const w = mount(SmartPlannerCalendar, { props: { days }, global: { stubs: { RecipeCardImage: true } } });
+    const thumbs = w.findAllComponents(RecipeCardImage);
+    expect(thumbs).toHaveLength(1);
+    expect(thumbs[0]!.props("recipeId")).toBe("r1");
+    expect(w.find("[data-test=planner-day-2026-12-07] [data-test=members-home]").text()).toBe("A B");
+    expect(w.find("[data-test=planner-day-2026-12-08]").text()).toContain("Frosta");
+    expect(w.find("[data-test=planner-day-2026-12-09]").text()).toContain("Buy convenience food");
+    expect(w.find("[data-test=planner-day-2026-12-11]").text()).toContain("Pizza");
   });
 
   it("pads before a range that starts mid-week", () => {

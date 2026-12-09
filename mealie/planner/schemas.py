@@ -271,6 +271,11 @@ class PlanDayOut(PlanDaySave, MealieOutModel):
     id: UUID4
     recipe: RecipeSummary | None = None
     note: str = ""
+    # filled on read for the calendar: names of the active members home, the convenience item's name, and the
+    # eat-out/takeout rule label or override note
+    members_home: list[str] = Field(default_factory=list)
+    convenience_item_name: str | None = None
+    label: str = ""
     model_config = _FROM_ATTRS
 
     @classmethod

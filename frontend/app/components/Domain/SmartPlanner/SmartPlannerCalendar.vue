@@ -27,11 +27,36 @@
           <div class="text-overline">
             {{ $t(`smart-planner.kind.${KIND_KEYS[cell.day.kind]}`) }}
           </div>
+          <RecipeCardImage
+            v-if="cell.day.recipe?.image"
+            data-test="recipe-thumb"
+            class="rounded mb-1"
+            :recipe-id="cell.day.recipe.id"
+            :image-version="cell.day.recipe.image"
+            small
+            :height="72"
+            :min-height="72"
+          />
           <div v-if="cell.day.recipe" class="text-body-2 font-weight-medium">
             {{ cell.day.recipe.name }}
           </div>
+          <div v-if="cell.day.kind === 'convenience'" class="text-body-2" data-test="convenience-item">
+            {{ cell.day.convenienceItemName ?? $t("smart-planner.buy-convenience") }}
+          </div>
+          <div v-if="cell.day.label" class="text-body-2" data-test="day-label">
+            {{ cell.day.label }}
+          </div>
           <div v-if="cell.day.portions" class="text-caption">
             {{ $t("smart-planner.portions", { count: cell.day.portions }) }}
+          </div>
+          <div
+            v-if="cell.day.membersHome.length"
+            class="text-caption"
+            data-test="members-home"
+            :title="cell.day.membersHome.join(', ')"
+            :aria-label="$t('smart-planner.members-home', { names: cell.day.membersHome.join(', ') })"
+          >
+            {{ initials(cell.day.membersHome) }}
           </div>
           <v-chip v-if="cell.day.flags.includes('missing_servings')" data-test="missing-servings" size="x-small" color="warning" class="mt-1">
             {{ $t("smart-planner.missing-servings") }}
@@ -44,6 +69,7 @@
 
 <script setup lang="ts">
 import { dayLabel, eachDate, parseDate } from "./date-utils";
+import RecipeCardImage from "~/components/Domain/Recipe/RecipeCardImage.vue";
 import { icons } from "~/lib/icons";
 import type { PlanDayOut } from "~/lib/api/types/smart-planner";
 
@@ -62,6 +88,8 @@ const KIND_KEYS: Record<PlanDayOut["kind"], string> = {
   nobody_home: "nobodyHome",
   no_match: "noMatch",
 };
+
+const initials = (names: string[]) => names.map(n => n.trim().charAt(0).toUpperCase()).join(" ");
 
 const start = computed(() => props.from ?? props.days.map(d => d.date).sort()[0] ?? "");
 const end = computed(() => props.to ?? props.days.map(d => d.date).sort().at(-1) ?? "");
