@@ -16,7 +16,7 @@ from mealie.planner.engine.recipes import eligible, matches_filters, score
 from mealie.planner.engine.types import PlanDay, PlanInput
 from mealie.planner.models import PlannerPlanDay
 from mealie.planner.repos import PlannerRepos
-from mealie.planner.schemas import PlanDayOut, PlannerFilters
+from mealie.planner.schemas import MAX_KEEPS_DAYS, PlanDayOut, PlannerFilters
 from mealie.planner.services.loader import is_orphan, load_input, load_recipes, plan_rows, to_filters
 from mealie.planner.services.today import planner_today
 from mealie.repos.repository_factory import AllRepositories
@@ -116,8 +116,25 @@ class PlanService:
             raise HTTPException(422, detail=ErrorResponse.respond(message=NO_MEMBERS))
         first = max(start, planner_today())
         if first <= end:
-            self._run([(first, end, random.randrange(SEED_LIMIT) if seed is None else seed)], filters)
+            until = self._batch_tail(first, end)
+            self._run([(first, until, random.randrange(SEED_LIMIT) if seed is None else seed)], filters)
         return self.get(start, end)
+
+    def _batch_tail(self, start: date, end: date) -> date:
+        """The last stored unlocked leftovers day after `end` of a batch cooked within `start`..`end`, else `end`.
+
+        Those leftovers follow their cook day, so a range that ends mid-batch is re-planned through the batch.
+        """
+        until = prev = end
+        for row in plan_rows(self.prepos, end + timedelta(days=1), end + timedelta(days=MAX_KEEPS_DAYS)):
+            if row.date != prev + timedelta(days=1):
+                break
+            prev = row.date
+            if row.kind == "leftovers" and not row.locked and row.cooked_on and start <= row.cooked_on <= end:
+                until = row.date
+            elif row.kind not in ("eat_out", "takeout", "nobody_home"):
+                break
+        return until
 
     def shuffle(self, start: date, end: date) -> list[PlanDayOut]:
         return self.generate(start, end, None, None)
