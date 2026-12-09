@@ -177,7 +177,18 @@ class PlanService:
     def patch_day(self, day: date, recipe_id: UUID | None, locked: bool | None, note: str | None) -> PlanDayOut:
         row = next(iter(plan_rows(self.prepos, day, day)), None)
         if row is None:
-            raise HTTPException(404, detail=ErrorResponse.respond(message="Not found."))
+            if recipe_id is None:
+                raise HTTPException(404, detail=ErrorResponse.respond(message="Not found."))
+            # a recipe added to an unplanned date (Ruling 29): its own seed keeps it out of neighbouring runs
+            row = PlannerPlanDay(
+                session=self.session,
+                group_id=self.prepos.group_id,
+                household_id=self.prepos.household_id,
+                date=day,
+                kind="cook",
+                seed=random.randrange(SEED_LIMIT),
+            )
+            self.session.add(row)
         replan = False
         batch_start = row.cooked_on if row.kind == "leftovers" and row.cooked_on else day
         through: date | None = None  # a swap re-plans only its batch (Ruling 27)

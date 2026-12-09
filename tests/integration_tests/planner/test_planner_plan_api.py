@@ -651,5 +651,19 @@ def test_swap_replans_only_its_batch(api_client: TestClient, user: TestUser):
     assert {d: (plan[d]["id"], plan[d]["recipeId"], plan[d]["mealplanEntryId"]) for d in later} == later
 
 
+def test_add_recipe_on_an_unplanned_date_creates_the_day(api_client: TestClient, user: TestUser):
+    _setup(api_client, user, recipes=0)
+    recipe = _recipe(user)
+    assert api_client.patch(f"{PLAN}/2026-12-15", json={"locked": True}, headers=user.token).status_code == 404
+
+    resp = api_client.patch(f"{PLAN}/2026-12-15", json={"recipeId": str(recipe.id), "locked": True}, headers=user.token)
+    assert resp.status_code == 200
+    day = resp.json()
+    assert (day["kind"], day["recipeId"], day["locked"], day["source"]) == ("cook", str(recipe.id), True, "manual")
+    assert (day["portions"], day["recipeScale"]) == (1, 0.5)  # 1 member, 2 servings
+    entry = _meal_on_range(api_client, user, "2026-12-15", {"from": "2026-12-15", "to": "2026-12-15"})
+    assert (entry["id"], entry["recipeId"]) == (day["mealplanEntryId"], str(recipe.id))
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)
