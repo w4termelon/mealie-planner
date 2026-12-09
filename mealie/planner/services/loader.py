@@ -66,6 +66,15 @@ def load_recipes(prepos: PlannerRepos) -> list[RecipeCandidate]:
             )
         ).all()
     )
+    # cooking a planned dinner sets `last_made` to its date (Mealie's "I made this" or nightly task): that is the plan
+    # itself, not earlier history, so it must not exclude the recipe from its own day (or its batch's re-plan)
+    planned = set(
+        session.execute(
+            select(PlannerPlanDay.recipe_id, PlannerPlanDay.date).where(
+                PlannerPlanDay.household_id == prepos.household_id, PlannerPlanDay.kind == "cook"
+            )
+        ).all()
+    )
     profiles = {
         p.recipe_id: p
         for p in session.scalars(select(PlannerRecipeProfile).where(PlannerRecipeProfile.group_id == prepos.group_id))
@@ -79,7 +88,10 @@ def load_recipes(prepos: PlannerRepos) -> list[RecipeCandidate]:
     out = []
     for r in recipes:
         profile = profiles.get(r.id)
-        made = last_made.get(r.id)
+        made_at = last_made.get(r.id)
+        made = made_at.date() if made_at else None
+        if (r.id, made) in planned:
+            made = None
         out.append(
             RecipeCandidate(
                 id=r.id,
@@ -90,7 +102,7 @@ def load_recipes(prepos: PlannerRepos) -> list[RecipeCandidate]:
                 servings=r.recipe_servings or 0,
                 rating=r.rating,
                 favorited_by=frozenset(u.id for u in r.favorited_by),
-                last_made=made.date() if made else None,
+                last_made=made,
                 keeps_days=profile.keeps_days if profile else 3,
                 batch_friendly=profile.batch_friendly if profile else True,
                 effort_override=cast(Effort | None, profile.effort_override) if profile else None,
