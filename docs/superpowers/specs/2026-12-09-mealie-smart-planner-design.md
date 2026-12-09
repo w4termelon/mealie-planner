@@ -1,12 +1,12 @@
 # Mealie Smart Planner — Design Spec
 
 Date: 2026-12-09
-Status: Draft for review
+Status: Implemented (v3.32.0-planner.3). Updated after the build to describe what was built.
 Base: fork of [mealie-recipes/mealie](https://github.com/mealie-recipes/mealie), branch `mealie-next`, release v3.32.0 (AGPL-3.0)
 
 ## 1. Goal
 
-A self-hosted meal planner for one or more households that decides, weeks to months ahead, what to cook on which day, how much to cook, and when not to cook at all. It runs as a single Docker container on Unraid, signs users in through an OIDC provider, and keeps recipes, planning and shopping in one app.
+A self-hosted meal planner for one or more households that decides, weeks to months ahead, what to cook on which day, how much to cook, and when not to cook at all. It runs as a single Docker container, signs users in through an OIDC provider, and keeps recipes, planning and shopping in one app.
 
 Success means: a household admin enters who is home, the eat-out rules and lazy days once; the planner then produces a dinner plan where batch-cooked food covers the following days without spoiling and without being wasted on takeout or away days, using recipes that suit whoever is home.
 
@@ -25,7 +25,7 @@ Success means: a household admin enters who is home, the eat-out rules and lazy 
 | R9 | Eat-out / takeout days: recurring rules (e.g. every Friday, last Wednesday of the month) and one-off days | New |
 | R10 | Automatic portion sizing so a meal covers 2–3 days without spoiling across takeout or away days | New |
 | R11 | Family group with shared access | Mealie (existing) |
-| R12 | Single Docker container on Unraid | Mealie (existing) |
+| R12 | Single Docker container | Mealie (existing) |
 | R13 | OIDC authentication | Mealie (existing) |
 | R14 | Multiple households sharing one recipe collection, each with its own plan | Mealie (existing) |
 
@@ -45,11 +45,12 @@ Breakfast and lunch slots, nutrition tracking, allergy management beyond the "ne
 
 ## 3. Fork structure
 
-- Fork `mealie-next` at v3.32.0; all work happens on branch `planner`. Upstream releases are merged into the fork.
+- Fork `mealie-next` at v3.32.0. The planner was built on branch `planner` and merged into the fork's `mealie-next`; later changes go through pull requests against `mealie-next`. Upstream releases are merged into the fork.
 - Backend code lives in its own package `mealie/planner/` (models, schemas, repositories, services, routes). Changes to existing Mealie files are limited to one-line registrations: `mealie/routes/__init__.py` (router import and include), `mealie/db/models/_all_models.py` (model import), `mealie/app.py` (daily job), and on the frontend `app/lib/api/client-user.ts` (API client), `app/components/Layout/DefaultLayout.vue` (nav entry) and `app/lang/locales/en-US.ts` / `de-DE.ts` (planner message files).
 - All new tables are prefixed `planner_` and created by the fork's own Alembic migrations. No existing Mealie table or column is altered.
 - Frontend pages live under `frontend/app/pages/household/smart-planner/` with components under `frontend/app/components/Domain/SmartPlanner/`, plus one new navigation entry. Mealie's existing pages under `household/mealplan/` stay unchanged.
-- Upstream release, publishing, translation-sync and dependency-bot workflows are disabled in the fork. Mealie's backend and frontend test workflows stay on.
+- Upstream release, publishing, translation-sync and dependency-bot workflows are disabled in the fork, and so is Mealie's PR title and template lint. Mealie's backend and frontend test workflows stay on.
+- Commits must not name Claude as author or co-author. `dev/scripts/check_claude_attribution.sh` enforces this as a pre-commit `commit-msg` hook and as a PR CI job that checks the pull request's own commits.
 
 ### What is reused from Mealie
 
@@ -153,7 +154,9 @@ Household-scoped tables (every row carries `household_id`; access is limited to 
 | `convenience` | title "<item name>", or "Buy convenience food" if no item |
 | `eat_out` / `takeout` | title "Eat out" / "Takeout" plus rule label or note |
 | `no_match` | title "Planner: no matching recipe" |
-| `nobody_home` | no entry |
+| `nobody_home` | no entry, unless the day has a note (see below) |
+
+A day's note is stored as the text of its Mealie entry. A day without an entry that gets a note receives an entry whose title is the note, because Mealie requires a recipe or a title on every entry. Clearing that note removes the entry; the day stays locked.
 
 Titles are localized: they are written in the language of the user whose request planned the day (Mealie's `Accept-Language`, falling back to English), from the planner's own backend strings in `mealie/planner/lang/` (`en-US`, `de-DE`). The English titles above are the `en-US` strings. Drift detection accepts the fixed title parts of every bundled language.
 
@@ -259,7 +262,7 @@ All routes live under `/api/households/smart-planner/`, use the current user's h
 - `CRUD members`, `PUT members/{id}/preferences`
 - `GET/PUT attendance/pattern`, `CRUD attendance/exceptions`
 - `CRUD rules`, `GET rules/{id}/preview?count=5`
-- `CRUD overrides`
+- `GET/POST overrides`, `DELETE overrides/{date}` (one override per date; posting replaces the date's existing override)
 - `CRUD moods`
 - `CRUD convenience`, `POST convenience/{id}/adjust`
 - `GET plan?from=&to=`
@@ -268,7 +271,7 @@ All routes live under `/api/households/smart-planner/`, use the current user's h
 - `PATCH plan/{date}` (swap recipe, lock/unlock, note)
 - `GET plan/{date}/suggestions` (ranked candidates with the same scoring)
 - `GET recipes/search` (combined dimension and effort filters)
-- Group level: `CRUD /api/groups/smart-planner/tag-dimensions`, `GET/PUT /api/groups/smart-planner/recipe-profiles`
+- Group level: `GET/PUT /api/groups/smart-planner/tag-dimensions` and `GET/PUT /api/groups/smart-planner/recipe-profiles` (PUT saves the whole list)
 
 ## 7. Screens
 
@@ -285,8 +288,8 @@ New UI strings are added for `en-US` and `de-DE`; other locales fall back to Eng
 
 ## 8. Deployment
 
-- A GitHub Actions workflow in the fork builds `docker/Dockerfile` and pushes `ghcr.io/<owner>/mealie-planner:<mealie-version>-planner.<n>` plus `latest`.
-- Unraid: install the Mealie template from Community Applications and set the repository to the fork's image. Port 9000 and the `/app/data` volume stay unchanged. SQLite by default; PostgreSQL optional.
+- A GitHub Actions workflow in the fork runs on tags `v*-planner.*`. It runs the backend tests (SQLite and PostgreSQL) and the frontend tests, then builds `docker/Dockerfile` and pushes the public image `ghcr.io/w4termelon/mealie-planner:<mealie-version>-planner.<n>` plus `latest`.
+- The image is a plain Docker image with the same settings as Mealie's: port 9000 and the `/app/data` volume. Any Docker host, Docker Compose file or NAS app template made for Mealie works by swapping the image name. SQLite by default; PostgreSQL optional.
 - Existing Mealie installs can switch images in place; the fork's migrations only add tables. Back up `/app/data` first.
 - OIDC uses Mealie's settings: `OIDC_AUTH_ENABLED`, `OIDC_CONFIGURATION_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_USER_GROUP`, `OIDC_ADMIN_GROUP`, `OIDC_AUTO_REDIRECT`, `OIDC_PROVIDER_NAME`. New OIDC users land in `DEFAULT_GROUP` / `DEFAULT_HOUSEHOLD`; an admin moves them to the right household.
 - AI mood uses the group's AI provider configured in Mealie (Group settings › AI providers: base URL, model, API key; a local OpenAI-compatible server works through the base URL). It stays off unless a provider is configured and `ai_mood_enabled` is on.
@@ -318,7 +321,8 @@ New UI strings are added for `en-US` and `de-DE`; other locales fall back to Eng
   - variety window applies within one run and against `last_made`
 - **API tests** in Mealie's existing `tests/` style, including household isolation.
 - **Frontend tests** for the combined filter logic only (Mealie's existing frontend test setup).
-- **Upstream merges:** Mealie's full test suite plus the planner tests must pass before an image is built.
+- **Upstream merges:** Mealie's full test suite plus the planner tests must pass before an image is built. The image workflow enforces this.
+- **Known gap:** the frontend type check (`vue-tsc`) has not been run on the planner code yet. Frontend lint and unit tests pass.
 
 ## 11. Resolved Mealie details (v3.32.0)
 
