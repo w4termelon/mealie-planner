@@ -637,5 +637,19 @@ def test_making_tonights_recipe_does_not_replace_it(api_client: TestClient, user
     assert _plan(api_client, user)["2026-12-07"]["recipeId"] == cook["recipeId"]
 
 
+def test_swap_replans_only_its_batch(api_client: TestClient, user: TestUser):
+    _setup(api_client, user, recipes=12)
+    days = _generate(api_client, user).json()
+    assert [d["kind"] for d in days[:4]] == ["cook", "leftovers", "leftovers", "cook"]
+    later = {d["date"]: (d["id"], d["recipeId"], d["mealplanEntryId"]) for d in days[3:]}
+
+    other = next(r["id"] for r in api_client.get(f"{PLAN}/2026-12-07/suggestions", headers=user.token).json())
+    assert api_client.patch(f"{PLAN}/2026-12-07", json={"recipeId": other}, headers=user.token).status_code == 200
+
+    plan = _plan(api_client, user)
+    assert [plan[d]["recipeId"] for d in ("2026-12-08", "2026-12-09")] == [other, other]
+    assert {d: (plan[d]["id"], plan[d]["recipeId"], plan[d]["mealplanEntryId"]) for d in later} == later
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)

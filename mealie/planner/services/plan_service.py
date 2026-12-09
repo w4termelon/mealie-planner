@@ -145,10 +145,31 @@ class PlanService:
                 segments.append((row.date, row.date, row.seed))
         self._run(segments, None)
 
-    def recalculate_quietly(self, day: date) -> None:
-        """Recalculation after a write that is already saved: a failure is logged, never raised (Ruling 13)."""
+    def replan_batch(self, start: date, through: date) -> None:
+        """Re-plans the batch from `start` (or today, if later) through `through`, then on up to the next cook or
+        locked day; it never leaves the run of stored days from one generation. Later days stay as they are."""
+        rows = plan_rows(self.prepos, max(start, planner_today()), date.max)
+        if not rows or rows[0].date > through or not self._has_members():
+            return
+        last = rows[0]
+        for row in rows[1:]:
+            if row.date != last.date + timedelta(days=1) or row.seed != rows[0].seed:
+                break
+            if row.date > through and (row.kind == "cook" or row.locked):
+                break
+            last = row
+        self._run([(rows[0].date, last.date, rows[0].seed)], None)
+
+    def recalculate_quietly(self, day: date, through: date | None = None) -> None:
+        """Recalculation after a write that is already saved: a failure is logged, never raised (Ruling 13).
+
+        With `through`, only the batch from `day` is re-planned (see replan_batch), else the plan from `day` on.
+        """
         try:
-            self.recalculate_from(day)
+            if through is None:
+                self.recalculate_from(day)
+            else:
+                self.replan_batch(day, through)
         except Exception:
             self.session.rollback()  # an aborted transaction (Postgres) would fail the caller's next read
             get_logger().exception("smart planner: recalculation from %s failed", day)
@@ -159,9 +180,15 @@ class PlanService:
             raise HTTPException(404, detail=ErrorResponse.respond(message="Not found."))
         replan = False
         batch_start = row.cooked_on if row.kind == "leftovers" and row.cooked_on else day
+        through: date | None = None  # a swap re-plans only its batch (Ruling 27)
         if recipe_id is not None:  # the user's pick: a locked, manual cook day
-            if recipe_id not in {r.id for r in load_recipes(self.prepos)}:
+            recipe = next((r for r in load_recipes(self.prepos) if r.id == recipe_id), None)
+            if recipe is None:
                 raise HTTPException(404, detail=ErrorResponse.respond(message="Recipe not found."))
+            # the old batch's last day, and the last day the new recipe could cover (its shelf life)
+            old = [r.date for r in plan_rows(self.prepos, day, date.max) if r.cooked_on == batch_start]
+            keeps = recipe.keeps_days - 1 if recipe.batch_friendly else 0
+            through = max([day + timedelta(days=keeps), *old])
             row.kind, row.recipe_id, row.cooked_on, row.source, row.locked = "cook", recipe_id, None, "manual", True
             row.convenience_item_id, row.convenience_units = None, 0
             row.recipe_scale = row.recipe_scale or 1.0
@@ -182,7 +209,7 @@ class PlanService:
             replan = True
         self._commit()
         if replan:
-            self.recalculate_quietly(batch_start)  # the day's batch and its leftovers follow the change
+            self.recalculate_quietly(batch_start, through)  # the day's batch and its leftovers follow the change
         return self.get(day, day)[0]
 
     # internals
