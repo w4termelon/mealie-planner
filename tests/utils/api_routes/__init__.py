@@ -95,6 +95,10 @@ groups_seeders_units = "/api/groups/seeders/units"
 """`/api/groups/seeders/units`"""
 groups_self = "/api/groups/self"
 """`/api/groups/self`"""
+groups_smart_planner_recipe_profiles = "/api/groups/smart-planner/recipe-profiles"
+"""`/api/groups/smart-planner/recipe-profiles`"""
+groups_smart_planner_tag_dimensions = "/api/groups/smart-planner/tag-dimensions"
+"""`/api/groups/smart-planner/tag-dimensions`"""
 groups_storage = "/api/groups/storage"
 """`/api/groups/storage`"""
 households_cookbooks = "/api/households/cookbooks"
@@ -133,6 +137,30 @@ households_shopping_items_create_bulk = "/api/households/shopping/items/create-b
 """`/api/households/shopping/items/create-bulk`"""
 households_shopping_lists = "/api/households/shopping/lists"
 """`/api/households/shopping/lists`"""
+households_smart_planner_attendance_exceptions = "/api/households/smart-planner/attendance/exceptions"
+"""`/api/households/smart-planner/attendance/exceptions`"""
+households_smart_planner_attendance_pattern = "/api/households/smart-planner/attendance/pattern"
+"""`/api/households/smart-planner/attendance/pattern`"""
+households_smart_planner_convenience = "/api/households/smart-planner/convenience"
+"""`/api/households/smart-planner/convenience`"""
+households_smart_planner_members = "/api/households/smart-planner/members"
+"""`/api/households/smart-planner/members`"""
+households_smart_planner_moods = "/api/households/smart-planner/moods"
+"""`/api/households/smart-planner/moods`"""
+households_smart_planner_overrides = "/api/households/smart-planner/overrides"
+"""`/api/households/smart-planner/overrides`"""
+households_smart_planner_plan = "/api/households/smart-planner/plan"
+"""`/api/households/smart-planner/plan`"""
+households_smart_planner_plan_generate = "/api/households/smart-planner/plan/generate"
+"""`/api/households/smart-planner/plan/generate`"""
+households_smart_planner_plan_shuffle = "/api/households/smart-planner/plan/shuffle"
+"""`/api/households/smart-planner/plan/shuffle`"""
+households_smart_planner_recipes_search = "/api/households/smart-planner/recipes/search"
+"""`/api/households/smart-planner/recipes/search`"""
+households_smart_planner_rules = "/api/households/smart-planner/rules"
+"""`/api/households/smart-planner/rules`"""
+households_smart_planner_settings = "/api/households/smart-planner/settings"
+"""`/api/households/smart-planner/settings`"""
 households_statistics = "/api/households/statistics"
 """`/api/households/statistics`"""
 households_webhooks = "/api/households/webhooks"
@@ -485,6 +513,61 @@ def households_shopping_lists_item_id_recipe_recipe_id(item_id, recipe_id):
 def households_shopping_lists_item_id_recipe_recipe_id_delete(item_id, recipe_id):
     """`/api/households/shopping/lists/{item_id}/recipe/{recipe_id}/delete`"""
     return f"{prefix}/households/shopping/lists/{item_id}/recipe/{recipe_id}/delete"
+
+
+def households_smart_planner_attendance_exceptions_item_id(item_id):
+    """`/api/households/smart-planner/attendance/exceptions/{item_id}`"""
+    return f"{prefix}/households/smart-planner/attendance/exceptions/{item_id}"
+
+
+def households_smart_planner_convenience_item_id(item_id):
+    """`/api/households/smart-planner/convenience/{item_id}`"""
+    return f"{prefix}/households/smart-planner/convenience/{item_id}"
+
+
+def households_smart_planner_convenience_item_id_adjust(item_id):
+    """`/api/households/smart-planner/convenience/{item_id}/adjust`"""
+    return f"{prefix}/households/smart-planner/convenience/{item_id}/adjust"
+
+
+def households_smart_planner_members_member_id(member_id):
+    """`/api/households/smart-planner/members/{member_id}`"""
+    return f"{prefix}/households/smart-planner/members/{member_id}"
+
+
+def households_smart_planner_members_member_id_preferences(member_id):
+    """`/api/households/smart-planner/members/{member_id}/preferences`"""
+    return f"{prefix}/households/smart-planner/members/{member_id}/preferences"
+
+
+def households_smart_planner_moods_item_id(item_id):
+    """`/api/households/smart-planner/moods/{item_id}`"""
+    return f"{prefix}/households/smart-planner/moods/{item_id}"
+
+
+def households_smart_planner_overrides_day(day):
+    """`/api/households/smart-planner/overrides/{day}`"""
+    return f"{prefix}/households/smart-planner/overrides/{day}"
+
+
+def households_smart_planner_plan_day(day):
+    """`/api/households/smart-planner/plan/{day}`"""
+    return f"{prefix}/households/smart-planner/plan/{day}"
+
+
+def households_smart_planner_plan_day_suggestions(day):
+    """`/api/households/smart-planner/plan/{day}/suggestions`"""
+    return f"{prefix}/households/smart-planner/plan/{day}/suggestions"
+
+
+def households_smart_planner_rules_item_id(item_id):
+    """`/api/households/smart-planner/rules/{item_id}`"""
+    return f"{prefix}/households/smart-planner/rules/{item_id}"
+
+
+def households_smart_planner_rules_item_id_preview(item_id):
+    """`/api/households/smart-planner/rules/{item_id}/preview`"""
+    return f"{prefix}/households/smart-planner/rules/{item_id}/preview"
 
 
 def households_webhooks_item_id(item_id):

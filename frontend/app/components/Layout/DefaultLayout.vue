@@ -239,6 +239,12 @@ const topLinks = computed<SideBarLink[]>(() => [
     restricted: true,
   },
   {
+    icon: $globals.icons.autoFix,
+    title: i18n.t("smart-planner.title"),
+    to: "/household/smart-planner",
+    restricted: true,
+  },
+  {
     icon: $globals.icons.formatListCheck,
     title: i18n.t("shopping-list.shopping-lists"),
     to: "/shopping-lists",
