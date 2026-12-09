@@ -1,46 +1,54 @@
 <template>
   <div class="planner-grid">
     <div v-for="n in offset" :key="`pad-${n}`" class="planner-pad" />
-    <v-card
-      v-for="d in days"
-      :key="d.date"
-      data-test="planner-day"
-      class="planner-cell pa-2"
-      :class="{ 'planner-cell-muted': d.kind === 'nobody_home' }"
-      variant="outlined"
-      @click="emit('select', d)"
-    >
-      <div :data-test="`planner-day-${d.date}`" class="planner-cell-body">
-        <div class="d-flex align-center">
-          <span class="text-caption font-weight-bold">{{ dayLabel(d.date) }}</span>
-          <v-spacer />
-          <v-icon v-if="d.locked" data-test="lock-icon" size="small" :aria-label="$t('smart-planner.locked')">
-            {{ icons.lock }}
-          </v-icon>
+    <template v-for="cell in cells" :key="cell.date">
+      <v-card v-if="!cell.day" data-test="planner-day-empty" class="planner-cell-empty pa-2" variant="outlined">
+        <span class="text-caption">{{ dayLabel(cell.date, locale) }}</span>
+        <div class="text-caption">
+          {{ $t("smart-planner.not-planned") }}
         </div>
-        <div class="text-overline">
-          {{ $t(`smart-planner.kind.${KIND_KEYS[d.kind]}`) }}
+      </v-card>
+      <v-card
+        v-else
+        data-test="planner-day"
+        class="planner-cell pa-2"
+        :class="{ 'planner-cell-muted': cell.day.kind === 'nobody_home' }"
+        variant="outlined"
+        @click="emit('select', cell.day)"
+      >
+        <div :data-test="`planner-day-${cell.date}`" class="planner-cell-body">
+          <div class="d-flex align-center">
+            <span class="text-caption font-weight-bold">{{ dayLabel(cell.date, locale) }}</span>
+            <v-spacer />
+            <v-icon v-if="cell.day.locked" data-test="lock-icon" size="small" :aria-label="$t('smart-planner.locked')">
+              {{ icons.lock }}
+            </v-icon>
+          </div>
+          <div class="text-overline">
+            {{ $t(`smart-planner.kind.${KIND_KEYS[cell.day.kind]}`) }}
+          </div>
+          <div v-if="cell.day.recipe" class="text-body-2 font-weight-medium">
+            {{ cell.day.recipe.name }}
+          </div>
+          <div v-if="cell.day.portions" class="text-caption">
+            {{ $t("smart-planner.portions", { count: cell.day.portions }) }}
+          </div>
+          <v-chip v-if="cell.day.flags.includes('missing_servings')" data-test="missing-servings" size="x-small" color="warning" class="mt-1">
+            {{ $t("smart-planner.missing-servings") }}
+          </v-chip>
         </div>
-        <div v-if="d.recipe" class="text-body-2 font-weight-medium">
-          {{ d.recipe.name }}
-        </div>
-        <div v-if="d.portions" class="text-caption">
-          {{ $t("smart-planner.portions", { count: d.portions }) }}
-        </div>
-        <v-chip v-if="d.flags.includes('missing_servings')" data-test="missing-servings" size="x-small" color="warning" class="mt-1">
-          {{ $t("smart-planner.missing-servings") }}
-        </v-chip>
-      </div>
-    </v-card>
+      </v-card>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { parseDate as parse } from "./date-utils";
+import { dayLabel, eachDate, parseDate } from "./date-utils";
 import { icons } from "~/lib/icons";
 import type { PlanDayOut } from "~/lib/api/types/smart-planner";
 
-const props = defineProps<{ days: PlanDayOut[] }>();
+// from/to are the visible range; they default to the span of `days`
+const props = defineProps<{ days: PlanDayOut[]; from?: string; to?: string }>();
 const emit = defineEmits<{ select: [day: PlanDayOut] }>();
 
 const { locale } = useI18n();
@@ -55,12 +63,17 @@ const KIND_KEYS: Record<PlanDayOut["kind"], string> = {
   no_match: "noMatch",
 };
 
-function dayLabel(date: string) {
-  return parse(date).toLocaleDateString(locale.value, { weekday: "short", day: "numeric", month: "short" });
-}
+const start = computed(() => props.from ?? props.days.map(d => d.date).sort()[0] ?? "");
+const end = computed(() => props.to ?? props.days.map(d => d.date).sort().at(-1) ?? "");
 
-// Monday-first leading blanks so the first day lands in its weekday column (hidden on phones)
-const offset = computed(() => (props.days.length ? (parse(props.days[0]!.date).getDay() + 6) % 7 : 0));
+// one cell per date in the range; dates without a plan day get a placeholder
+const cells = computed(() => {
+  const byDate = new Map(props.days.map(d => [d.date, d]));
+  return start.value ? eachDate(start.value, end.value).map(date => ({ date, day: byDate.get(date) })) : [];
+});
+
+// Monday-first leading blanks so the first date lands in its weekday column (hidden on phones)
+const offset = computed(() => (start.value ? (parseDate(start.value).getDay() + 6) % 7 : 0));
 </script>
 
 <style scoped>
@@ -74,6 +87,9 @@ const offset = computed(() => (props.days.length ? (parse(props.days[0]!.date).g
 }
 .planner-cell {
   cursor: pointer;
+}
+.planner-cell-empty {
+  opacity: 0.5;
 }
 .planner-cell-muted {
   opacity: 0.6;

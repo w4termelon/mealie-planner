@@ -16,7 +16,7 @@
       <v-btn color="primary" @click="generateOpen = true">
         {{ $t("smart-planner.generate") }}
       </v-btn>
-      <v-btn :loading="shuffling" @click="shuffleOpen = true">
+      <v-btn @click="shuffleOpen = true">
         {{ $t("smart-planner.shuffle") }}
       </v-btn>
       <v-btn @click="moodOpen = true">
@@ -37,16 +37,16 @@
       <span class="text-subtitle-1 ml-2">{{ title }}</span>
     </div>
 
-    <SmartPlannerCalendar v-if="days.length" :days="days" @select="selected = $event; dayOpen = true" />
+    <SmartPlannerCalendar v-if="days.length" :days="days" :from="from" :to="to" @select="selected = $event; dayOpen = true" />
     <v-alert v-else-if="!loading" type="info" variant="tonal">
       {{ $t("smart-planner.empty") }}
     </v-alert>
 
-    <BaseDialog v-model="shuffleOpen" :title="$t('smart-planner.shuffle')" can-confirm @confirm="shuffle">
+    <BaseDialog v-model="shuffleOpen" :loading="shuffling" :title="$t('smart-planner.shuffle')" can-confirm @confirm="shuffle">
       <v-card-text>{{ $t("smart-planner.shuffle-confirm") }}</v-card-text>
     </BaseDialog>
     <SmartPlannerDayDialog v-model="dayOpen" :day="selected" @changed="load" />
-    <SmartPlannerGenerateDialog v-model="generateOpen" @generated="load" />
+    <SmartPlannerGenerateDialog v-model="generateOpen" @generated="onGenerated" />
     <SmartPlannerMoodDialog v-model="moodOpen" :from="from" :to="to" @saved="load" />
   </v-container>
 </template>
@@ -56,7 +56,7 @@ import SmartPlannerCalendar from "~/components/Domain/SmartPlanner/SmartPlannerC
 import SmartPlannerDayDialog from "~/components/Domain/SmartPlanner/SmartPlannerDayDialog.vue";
 import SmartPlannerGenerateDialog from "~/components/Domain/SmartPlanner/SmartPlannerGenerateDialog.vue";
 import SmartPlannerMoodDialog from "~/components/Domain/SmartPlanner/SmartPlannerMoodDialog.vue";
-import { addDays, localDate } from "~/components/Domain/SmartPlanner/date-utils";
+import { addDays, localDate, parseDate } from "~/components/Domain/SmartPlanner/date-utils";
 import { useUserApi } from "~/composables/api";
 import { alert } from "~/composables/use-toast";
 import { icons } from "~/lib/icons";
@@ -111,6 +111,13 @@ async function load() {
     return;
   }
   days.value = [...(data ?? [])].sort((x, y) => x.date.localeCompare(y.date));
+}
+
+// jump to the generated range so the result is visible; reload only if the range did not change
+async function onGenerated(start: string) {
+  const before = from.value + to.value;
+  anchor.value = parseDate(start);
+  if (before === from.value + to.value) await load();
 }
 
 async function shuffle() {

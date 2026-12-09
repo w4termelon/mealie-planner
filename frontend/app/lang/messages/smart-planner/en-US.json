@@ -59,5 +59,6 @@
     "effort-fast": "Fast",
     "effort-normal": "Normal",
     "effort-elaborate": "Elaborate"
-  }
+  },
+  "not-planned": "Not planned"
 }

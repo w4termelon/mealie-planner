@@ -67,4 +67,20 @@ describe("SmartPlannerCalendar", () => {
     await w.find("[data-test=planner-day-2026-12-09]").trigger("click");
     expect(w.emitted("select")?.[0]).toEqual([sampleWeek[2]]);
   });
+  it("renders a placeholder for unplanned dates and keeps later days in their weekday column", () => {
+    // Mon 7 and Wed 9 planned, Tue 8 missing
+    const days = [day("2026-12-07"), day("2026-12-09")];
+    const w = mount(SmartPlannerCalendar, { props: { days, from: "2026-12-07", to: "2026-12-09" } });
+    const cells = w.findAll(".planner-grid > *");
+    expect(w.findAll("[data-test=planner-day-empty]")).toHaveLength(1);
+    expect(w.find("[data-test=planner-day-empty]").text()).toContain("Not planned");
+    // no leading pad (Monday start); the Wednesday cell is third, i.e. the Wednesday column
+    expect(cells).toHaveLength(3);
+    expect(cells[2]!.find("[data-test=planner-day-2026-12-09]").exists()).toBe(true);
+  });
+
+  it("pads before a range that starts mid-week", () => {
+    const w = mount(SmartPlannerCalendar, { props: { days: [], from: "2026-12-09", to: "2026-12-10" } });
+    expect(w.findAll(".planner-pad")).toHaveLength(2);
+  });
 });

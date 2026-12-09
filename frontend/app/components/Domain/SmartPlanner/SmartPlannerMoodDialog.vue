@@ -8,7 +8,13 @@
         </v-alert>
         <div class="d-flex ga-2">
           <v-text-field v-model="dateFrom" type="date" :label="$t('smart-planner.mood-dialog.date-from')" />
-          <v-text-field v-model="dateTo" type="date" :label="$t('smart-planner.mood-dialog.date-to')" />
+          <v-text-field
+            v-model="dateTo"
+            type="date"
+            :min="dateFrom"
+            :error="dateTo < dateFrom"
+            :label="$t('smart-planner.mood-dialog.date-to')"
+          />
         </div>
         <v-select
           v-model="moodTagIds"
@@ -22,7 +28,7 @@
         <v-text-field v-model="aiPrompt" :label="$t('smart-planner.mood-dialog.ai-prompt')" />
       </v-card-text>
       <v-card-actions class="justify-end">
-        <v-btn color="primary" :loading="saving" :disabled="!dateFrom || !dateTo" @click="submit">
+        <v-btn color="primary" :loading="saving" :disabled="!dateFrom || !dateTo || dateTo < dateFrom" @click="submit">
           {{ $t("smart-planner.mood-dialog.submit") }}
         </v-btn>
       </v-card-actions>
@@ -56,7 +62,7 @@ watch(
     fallback.value = false;
     dateFrom.value = props.from || localDate(addDays(new Date(), 1));
     dateTo.value = props.to || dateFrom.value;
-    const [dims, tags] = await Promise.all([api.smartPlanner.getTagDimensions(), api.tags.getAll()]);
+    const [dims, tags] = await Promise.all([api.smartPlanner.getTagDimensions(), api.tags.getAll(1, -1)]);
     const moodIds = new Set((dims.data ?? []).filter(d => d.dimension === "mood").map(d => d.tagId));
     moodTags.value = (tags.data?.items ?? []).filter(t => moodIds.has(t.id!)).map(t => ({ id: t.id!, name: t.name }));
   },
