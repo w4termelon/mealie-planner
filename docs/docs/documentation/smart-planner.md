@@ -1,6 +1,6 @@
 # Smart Planner
 
-The Smart Planner is a fork of Mealie that plans a week of dinners for you. It knows who is home on which day, which days you eat out or cook in bulk, what is in your stock, and which recipes you have made lately. It fills Mealie's meal planner with the result, so everything keeps working in the normal planner.
+The Smart Planner is a fork of Mealie that plans your dinners 1–12 weeks or 1–12 months ahead. It knows who is home on which day, which days you eat out or order in, which days you are too lazy to cook, what convenience food is in stock, and which recipes you have made lately. It cooks in batches so leftovers cover the following days without spoiling. It fills Mealie's meal planner with the result, so everything keeps working in the normal planner.
 
 The fork is published as a Docker image: `ghcr.io/w4termelon/mealie-planner:latest`.
 
@@ -48,19 +48,38 @@ It stays off unless a provider is configured and the setting is on. If the AI fa
 
 1. **Members**: add the people in your household.
 2. **Attendance**: mark who is home for dinner on each weekday.
-3. **Rules**: add recurring rules, for example takeout every Friday or batch cooking on Sundays.
-4. **Tag groups**: group your recipe tags (moods, cuisines, "never" tags per member).
-5. **Recipe settings**: check servings, shelf life and convenience items for your recipes.
-6. **Generate**: pick a week and generate. Lock days you like, then recalculate.
+3. **Rules**: add recurring eat-out or takeout rules, for example takeout every Friday or eating out on the last Wednesday of the month.
+4. **Tag groups**: group your recipe tags into cuisines, moods and flavors; members can love, like, dislike or never want a tag.
+5. **Recipe settings**: check servings, shelf life, batch suitability and effort for your recipes.
+6. **Convenience stock**: list the frozen pizza and other convenience food you keep for lazy days.
+7. **Generate**: pick a start date and a length (1–12 weeks or months) and generate. Lock the days you want to keep. Later changes to attendance, rules, moods, members or settings re-plan the unlocked days from today on automatically; past days are never changed.
 
 ## Updating from upstream Mealie
 
-```bash
-git fetch upstream --tags
-git merge vX.Y.Z
-mise run py:check && mise run ui:check
-git tag vX.Y.Z-planner.N
-git push origin planner --tags
-```
+1. Merge the upstream release:
+
+    ```bash
+    git fetch upstream --tags
+    git merge vX.Y.Z
+    ```
+
+2. If the release adds database migrations, Alembic now has two heads: upstream's newest migration and the planner's. Join them with a merge revision and commit it:
+
+    ```bash
+    mise exec -- uv run alembic --config mealie/alembic/alembic.ini heads
+    mise exec -- uv run alembic --config mealie/alembic/alembic.ini merge heads -m "merge upstream vX.Y.Z and planner heads"
+    git add mealie/alembic/versions
+    git commit -m "chore(planner): merge alembic heads after vX.Y.Z"
+    ```
+
+    Never change the `down_revision` of the planner migration to put it after the new upstream migrations: installs that already applied it would then have a revision history Alembic can't follow.
+
+3. Check, tag and push:
+
+    ```bash
+    mise run py:check && mise run ui:check
+    git tag vX.Y.Z-planner.N
+    git push origin planner --tags
+    ```
 
 Pushing a `v*-planner.*` tag runs the backend and frontend tests, then builds and pushes `ghcr.io/w4termelon/mealie-planner:vX.Y.Z-planner.N` and `:latest`. A manual run of the workflow pushes `:dev-<short sha>` only.
