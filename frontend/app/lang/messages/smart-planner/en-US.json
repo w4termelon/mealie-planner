@@ -44,6 +44,7 @@
   },
   "shuffle-confirm": "Re-plan all unlocked days in the shown range?",
   "mood-dialog": {
+    "existing": "Mood periods in this view",
     "title": "Set a mood",
     "date-from": "From",
     "date-to": "To",

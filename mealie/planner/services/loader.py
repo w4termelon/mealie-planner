@@ -215,7 +215,8 @@ def load_input(
                 frozenset(t for t in mp.mood_tag_ids if t in tag_ids),
                 tuple(r for r in mp.ai_ranking if r in recipe_ids) if mp.ai_ranking is not None else None,
             )
-            for mp in prepos.moods.get_all()
+            # newest first: on overlap the engine takes the first matching period, i.e. the most recently created
+            for mp in prepos.moods.get_all(order_by="created_at", order_descending=True)
         ),
         recipes=tuple(recipes),
         preferences=dict(preferences),

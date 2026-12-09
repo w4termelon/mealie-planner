@@ -44,6 +44,7 @@
   },
   "shuffle-confirm": "Alle nicht gesperrten Tage im angezeigten Zeitraum neu planen?",
   "mood-dialog": {
+    "existing": "Stimmungen in dieser Ansicht",
     "title": "Stimmung festlegen",
     "date-from": "Von",
     "date-to": "Bis",
