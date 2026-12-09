@@ -54,11 +54,22 @@
   },
   "error": "Something went wrong. Please try again.",
   "filters": {
+    "cuisine": "Cuisine",
+    "mood": "Mood",
+    "flavor": "Flavor",
     "favorites-only": "Favorites only",
     "effort": "Effort",
     "effort-fast": "Fast",
     "effort-normal": "Normal",
     "effort-elaborate": "Elaborate"
   },
-  "not-planned": "Not planned"
+  "not-planned": "Not planned",
+  "find": {
+    "title": "Find a recipe",
+    "no-results": "No recipes match these filters.",
+    "date": "Plan date",
+    "add": "Add to plan on {date}",
+    "added": "Added to the plan on {date}.",
+    "back-to-plan": "Back to the plan"
+  }
 }

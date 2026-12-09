@@ -22,6 +22,9 @@
       <v-btn @click="moodOpen = true">
         {{ $t("smart-planner.mood") }}
       </v-btn>
+      <v-btn to="/household/smart-planner/find">
+        {{ $t("smart-planner.find.title") }}
+      </v-btn>
     </div>
 
     <div class="d-flex align-center mb-2">
