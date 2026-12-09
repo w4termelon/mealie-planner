@@ -64,6 +64,8 @@
     "effort-normal": "Normal",
     "effort-elaborate": "Aufwendig"
   },
+  "buy-convenience": "Fertiggericht kaufen",
+  "members-home": "Zu Hause: {names}",
   "not-planned": "Nicht geplant",
   "find": {
     "title": "Rezept finden",

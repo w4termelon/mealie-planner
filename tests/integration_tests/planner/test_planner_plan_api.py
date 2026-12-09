@@ -709,5 +709,28 @@ def test_entry_titles_follow_the_users_language(api_client: TestClient, user: Te
     assert _meal_on(api_client, user, "2026-12-11")["title"] == "Takeout: Pizza"
 
 
+def test_plan_days_show_who_is_home_items_and_labels(api_client: TestClient, user: TestUser):
+    _setup(api_client, user, members=0)
+    anna, ben = _member(api_client, user, name="Anna"), _member(api_client, user, name="Ben")
+    away = {"memberId": ben["id"], "dateFrom": "2026-12-08", "dateTo": "2026-12-08"}
+    api_client.post(f"{HH}/attendance/exceptions", json=away, headers=user.token)
+    rule = {"kind": "takeout", "rrule": "FREQ=WEEKLY;BYDAY=FR", "startDate": "2026-12-01", "label": "Pizza"}
+    api_client.post(f"{HH}/rules", json=rule, headers=user.token)
+    api_client.post(f"{HH}/convenience", json={"name": "Frosta", "stock": 5}, headers=user.token)
+    api_client.post(f"{HH}/overrides", json={"date": "2026-12-07", "kind": "lazy"}, headers=user.token)
+    api_client.post(
+        f"{HH}/overrides", json={"date": "2026-12-13", "kind": "eat_out", "note": "Grandma"}, headers=user.token
+    )
+    _generate(api_client, user)
+
+    plan = _plan(api_client, user)
+    assert sorted(plan["2026-12-09"]["membersHome"]) == [anna["name"], ben["name"]]
+    assert plan["2026-12-08"]["membersHome"] == [anna["name"]]
+    assert (plan["2026-12-11"]["kind"], plan["2026-12-11"]["label"]) == ("takeout", "Pizza")
+    assert (plan["2026-12-13"]["kind"], plan["2026-12-13"]["label"]) == ("eat_out", "Grandma")
+    assert (plan["2026-12-07"]["kind"], plan["2026-12-07"]["convenienceItemName"]) == ("convenience", "Frosta")
+    assert plan["2026-12-09"]["label"] == "" and plan["2026-12-09"]["convenienceItemName"] is None
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)

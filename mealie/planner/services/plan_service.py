@@ -19,7 +19,14 @@ from mealie.planner.lang import all_planner_translators, planner_translator
 from mealie.planner.models import PlannerPlanDay
 from mealie.planner.repos import PlannerRepos
 from mealie.planner.schemas import MAX_KEEPS_DAYS, PlanDayOut, PlannerFilters
-from mealie.planner.services.loader import is_orphan, load_input, load_recipes, plan_rows, to_filters
+from mealie.planner.services.loader import (
+    is_orphan,
+    load_household,
+    load_input,
+    load_recipes,
+    plan_rows,
+    to_filters,
+)
 from mealie.planner.services.today import planner_today
 from mealie.repos.repository_factory import AllRepositories
 from mealie.schema.meal_plan.new_meal import PlanEntryType
@@ -81,7 +88,23 @@ class PlanService:
             .order_by(PlannerPlanDay.date)
             .options(*PlanDayOut.loader_options())
         )
-        return [PlanDayOut.model_validate(row) for row in self.session.scalars(stmt)]
+        rows = list(self.session.scalars(stmt))
+        if not rows:
+            return []
+        household = load_household(self.prepos, start, end)
+        names = {mem.id: mem.name for mem in self.prepos.members.get_all()}
+        items = {c.id: c.name for c in self.prepos.convenience.get_all()}
+        labels = self._labels(household)
+        return [
+            PlanDayOut.model_validate(row).model_copy(
+                update={
+                    "members_home": [names[mem.id] for mem in members_home(row.date, household)],
+                    "convenience_item_name": items.get(row.convenience_item_id) if row.convenience_item_id else None,
+                    "label": labels.get(row.date, "") if row.kind in ("eat_out", "takeout") else "",
+                }
+            )
+            for row in rows
+        ]
 
     def _summaries(self, ids: list[UUID]) -> list[RecipeSummary]:
         stmt = select(RecipeModel).where(RecipeModel.id.in_(ids)).options(*RecipeSummary.loader_options())

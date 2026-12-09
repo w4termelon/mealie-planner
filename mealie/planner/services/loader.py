@@ -5,6 +5,7 @@ checked against the rows that still exist.
 """
 
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import cast
 from uuid import UUID
@@ -144,6 +145,40 @@ def _settings(prepos: PlannerRepos) -> EngineSettings:
     )
 
 
+def load_household(prepos: PlannerRepos, start: date, end: date) -> PlanInput:
+    """Who is home and which rules and overrides apply from `start` to `end`; no recipes or plan state."""
+    members = [mem for mem in prepos.members.get_all() if mem.active]
+    member_ids = {mem.id for mem in members}
+    accounts = account_ids(prepos, {mem.user_id for mem in members if mem.user_id})
+    return PlanInput(
+        start=start,
+        end=end,
+        members=tuple(
+            Member(mem.id, mem.portion_factor, mem.user_id if mem.user_id in accounts else None) for mem in members
+        ),
+        pattern={(p.member_id, p.weekday): p.home for p in prepos.pattern.get_all()},
+        # creation order: on overlap the most recently created exception wins
+        exceptions=tuple(
+            AttendanceException(e.member_id, e.date_from, e.date_to, e.home)
+            for e in prepos.exceptions.get_all(order_by="created_at", order_descending=False)
+            if e.member_id in member_ids
+        ),
+        rules=tuple(
+            EatOutRule(r.kind, r.rrule, r.start_date, r.end_date, r.label) for r in prepos.rules.get_all() if r.active
+        ),
+        overrides={o.date: o.kind for o in prepos.overrides.get_all() if start <= o.date <= end},
+        moods=(),
+        recipes=(),
+        preferences={},
+        convenience=(),
+        settings=EngineSettings(),
+        locked={},
+        history={},
+        filters=None,
+        seed=0,
+    )
+
+
 def load_input(
     prepos: PlannerRepos,
     repos: AllRepositories,
@@ -152,14 +187,12 @@ def load_input(
     filters: PlannerFilters | None,
     seed: int,
 ) -> PlanInput:
+    household = load_household(prepos, start, end)
     tag_ids = existing_tag_ids(prepos)
     recipes = load_recipes(prepos)
     recipe_ids = {r.id for r in recipes}
     settings = _settings(prepos)
-
-    members = [mem for mem in prepos.members.get_all() if mem.active]
-    member_ids = {mem.id for mem in members}
-    accounts = account_ids(prepos, {mem.user_id for mem in members if mem.user_id})
+    member_ids = {mem.id for mem in household.members}
 
     preferences: dict[UUID, dict[UUID, PrefLevel]] = defaultdict(dict)
     for p in prepos.preferences.get_all():
@@ -191,23 +224,8 @@ def load_input(
         if row.kind == "cook" and row.recipe_id:
             history[row.recipe_id].append(row.date)
 
-    return PlanInput(
-        start=start,
-        end=end,
-        members=tuple(
-            Member(mem.id, mem.portion_factor, mem.user_id if mem.user_id in accounts else None) for mem in members
-        ),
-        pattern={(p.member_id, p.weekday): p.home for p in prepos.pattern.get_all()},
-        # creation order: on overlap the most recently created exception wins
-        exceptions=tuple(
-            AttendanceException(e.member_id, e.date_from, e.date_to, e.home)
-            for e in prepos.exceptions.get_all(order_by="created_at", order_descending=False)
-            if e.member_id in member_ids
-        ),
-        rules=tuple(
-            EatOutRule(r.kind, r.rrule, r.start_date, r.end_date, r.label) for r in prepos.rules.get_all() if r.active
-        ),
-        overrides={o.date: o.kind for o in prepos.overrides.get_all() if start <= o.date <= end},
+    return replace(
+        household,
         moods=tuple(
             MoodPeriod(
                 mp.date_from,

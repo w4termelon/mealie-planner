@@ -64,6 +64,8 @@
     "effort-normal": "Normal",
     "effort-elaborate": "Elaborate"
   },
+  "buy-convenience": "Buy convenience food",
+  "members-home": "Home: {names}",
   "not-planned": "Not planned",
   "find": {
     "title": "Find a recipe",
