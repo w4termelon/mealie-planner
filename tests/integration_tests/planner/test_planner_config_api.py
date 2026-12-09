@@ -243,3 +243,46 @@ def test_mood_ai_ranking_and_fallback(api_client: TestClient, unique_user: TestU
     assert (resp.json()["aiFallback"], resp.json()["aiRanking"]) == (False, [str(recipe.id)])
     stored = next(m for m in api_client.get(f"{HH}/moods", headers=unique_user.token).json() if m["id"] == body["id"])
     assert stored["aiRanking"] == [str(recipe.id)]
+
+
+def test_member_values_are_validated(api_client: TestClient, unique_user: TestUser, h2_user: TestUser):
+    for factor in (-0.5, 10.5):
+        body = {"name": "x", "portionFactor": factor}
+        assert api_client.post(f"{HH}/members", json=body, headers=unique_user.token).status_code == 422
+    foreign = {"name": "x", "userId": str(h2_user.user_id)}
+    assert api_client.post(f"{HH}/members", json=foreign, headers=unique_user.token).status_code == 422
+    unknown = {"name": "x", "userId": str(uuid4())}
+    assert api_client.post(f"{HH}/members", json=unknown, headers=unique_user.token).status_code == 422
+
+    own = {"name": "x", "userId": str(unique_user.user_id), "portionFactor": 0}
+    member = api_client.post(f"{HH}/members", json=own, headers=unique_user.token)
+    assert member.status_code == 201
+    url = f"{HH}/members/{member.json()['id']}"
+    assert api_client.put(url, json=foreign, headers=unique_user.token).status_code == 422
+
+
+def test_settings_values_are_validated(api_client: TestClient, unique_user: TestUser):
+    for bad in (
+        {"defaultHorizonWeeks": 0},
+        {"defaultHorizonWeeks": 53},
+        {"varietyWindowDays": -1},
+        {"varietyWindowDays": 366},
+        {"maxBatchDays": 0},
+        {"maxBatchDays": 15},
+        {"effortByWeekday": {"7": ["fast"]}},
+        {"effortByWeekday": {"mon": ["fast"]}},
+        {"effortByWeekday": {"0": ["slow"]}},
+    ):
+        assert api_client.put(f"{HH}/settings", json=bad, headers=unique_user.token).status_code == 422, bad
+    good = {"defaultHorizonWeeks": 52, "varietyWindowDays": 0, "maxBatchDays": 14, "effortByWeekday": {"6": []}}
+    assert api_client.put(f"{HH}/settings", json=good, headers=unique_user.token).status_code == 200
+
+
+def test_recipe_profile_keeps_days_bounds(api_client: TestClient, unique_user: TestUser):
+    recipe = unique_user.repos.recipes.create(
+        RecipeDraft(name=random_string(), user_id=unique_user.user_id, group_id=unique_user._group_id)
+    )
+    url = f"{GRP}/recipe-profiles"
+    for keeps, status in ((0, 422), (31, 422), (1, 200), (30, 200)):
+        body = [{"recipeId": str(recipe.id), "keepsDays": keeps}]
+        assert api_client.put(url, json=body, headers=unique_user.token).status_code == status, keeps

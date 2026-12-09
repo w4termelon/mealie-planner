@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import HTTPException, Query
 from pydantic import UUID4
 
+from mealie.db.models.users.users import User
 from mealie.planner import schemas as s
 from mealie.planner.engine.classify import rule_dates
 from mealie.planner.engine.types import EatOutRule
@@ -54,6 +55,14 @@ class PlannerConfigController(BaseUserController):
     def _member(self, member_id: UUID4):
         return self._one(self.planner.members, member_id)
 
+    def _check_account(self, data: s.PlannerMemberCreate) -> None:
+        """A member's linked account must be a user of this household."""
+        if data.user_id is None:
+            return
+        user = self.session.get(User, data.user_id)
+        if user is None or user.household_id != self.household_id:
+            raise _unprocessable("The linked account must belong to this household.")
+
     def _tag(self, tag_id: UUID4) -> None:
         if not self.repos.tags.get_one(tag_id):
             raise not_found("Tag not found.")
@@ -95,6 +104,7 @@ class PlannerConfigController(BaseUserController):
 
     @router.post("/members", response_model=s.PlannerMemberDetail, status_code=201, dependencies=MANAGE)
     def create_member(self, data: s.PlannerMemberCreate):
+        self._check_account(data)
         out = self._create(self.planner.members, s.PlannerMemberSave, data)
         self.on_config_changed(planner_today())
         return self._detail(out, [])
@@ -105,6 +115,7 @@ class PlannerConfigController(BaseUserController):
 
     @router.put("/members/{member_id}", response_model=s.PlannerMemberDetail, dependencies=MANAGE)
     def update_member(self, member_id: UUID4, data: s.PlannerMemberCreate):
+        self._check_account(data)
         out = self._update(self.planner.members, s.PlannerMemberSave, member_id, data)
         self.on_config_changed(planner_today())
         return self._detail(out, self.planner.preferences.get_all())

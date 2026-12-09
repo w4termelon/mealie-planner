@@ -2,7 +2,7 @@ import datetime
 from typing import Literal
 
 from dateutil.rrule import DAILY, MONTHLY, WEEKLY, YEARLY, rrulestr
-from pydantic import UUID4, ConfigDict, Field, field_serializer, model_validator
+from pydantic import UUID4, ConfigDict, Field, field_serializer, field_validator, model_validator
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
@@ -51,7 +51,7 @@ class PlannerTagDimensionOut(PlannerTagDimensionSave, MealieOutModel):
 class PlannerRecipeProfileCreate(MealieModel):
     recipe_id: UUID4
     effort_override: Effort | None = None
-    keeps_days: int = 3
+    keeps_days: int = Field(3, ge=1, le=MAX_KEEPS_DAYS)
     batch_friendly: bool = True
 
 
@@ -68,7 +68,7 @@ class PlannerRecipeProfileOut(PlannerRecipeProfileSave, MealieOutModel):
 class PlannerMemberCreate(MealieModel):
     name: str
     user_id: UUID4 | None = None
-    portion_factor: float = 1.0
+    portion_factor: float = Field(1.0, ge=0, le=10)
     active: bool = True
 
 
@@ -283,12 +283,19 @@ class PlanDayOut(PlanDaySave, MealieOutModel):
 
 # Household settings
 class PlannerHouseholdSettingsCreate(MealieModel):
-    default_horizon_weeks: int = 4
-    variety_window_days: int = 14
-    max_batch_days: int = 3
+    default_horizon_weeks: int = Field(4, ge=1, le=52)
+    variety_window_days: int = Field(14, ge=0, le=365)
+    max_batch_days: int = Field(3, ge=1, le=14)
     effort_by_weekday: dict[str, list[Effort]] = Field(default_factory=_default_effort_by_weekday)
     ai_mood_enabled: bool = False
     shopping_list_id: UUID4 | None = None
+
+    @field_validator("effort_by_weekday")
+    @classmethod
+    def _weekday_keys(cls, value: dict[str, list[Effort]]) -> dict[str, list[Effort]]:
+        if not set(value) <= {str(d) for d in range(7)}:
+            raise ValueError('effort_by_weekday keys must be weekdays "0" (Monday) to "6"')
+        return value
 
 
 class PlannerHouseholdSettingsSave(PlannerHouseholdSettingsCreate, _HouseholdScope):
