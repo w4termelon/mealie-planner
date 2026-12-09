@@ -32,8 +32,11 @@ class PlannerConfigController(BaseUserController):
         return PlannerRepos(self.session, self.group_id, self.household_id)
 
     def on_config_changed(self, from_day: date) -> None:
-        """Called after every config write with the earliest date it affects: re-plans the stored plan from there."""
-        PlanService(self.planner, self.repos, self.user).recalculate_from(from_day)
+        """Called after every config write with the earliest date it affects: re-plans the stored plan from there.
+
+        The write is already saved, so a failed recalculation is logged and never fails the request (Ruling 13).
+        """
+        PlanService(self.planner, self.repos, self.user).recalculate_quietly(from_day)
 
     @property
     def _scope(self) -> dict[str, Any]:

@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from mealie.db.models.household import GroupMealPlan
@@ -62,8 +63,8 @@ def _generate(api_client: TestClient, user: TestUser, **body):
     return api_client.post(f"{PLAN}/generate", json=WEEK | body, headers=user.token)
 
 
-def _plan(api_client: TestClient, user: TestUser) -> dict[str, dict]:
-    resp = api_client.get(f"{PLAN}?from={WEEK['from']}&to={WEEK['to']}", headers=user.token)
+def _plan(api_client: TestClient, user: TestUser, start: str = WEEK["from"], end: str = WEEK["to"]) -> dict[str, dict]:
+    resp = api_client.get(f"{PLAN}?from={start}&to={end}", headers=user.token)
     assert resp.status_code == 200
     return {d["date"]: d for d in resp.json()}
 
@@ -362,3 +363,117 @@ def test_plan_isolated_between_households(api_client: TestClient, unique_user: T
     assert _meals(api_client, h2_user) == []
     assert api_client.patch(f"{PLAN}/2026-12-07", json={"locked": True}, headers=h2_user.token).status_code == 404
     assert _generate(api_client, h2_user).status_code == 422  # h2 has no planner members of its own
+
+
+def test_recalculation_never_plans_unstored_days(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    assert _generate(api_client, user, **{"from": "2026-12-20", "to": "2026-12-27"}).status_code == 200
+    assert _generate(api_client, user).status_code == 200  # 12-07..12-13: a gap 12-14..12-19 remains
+
+    resp = api_client.post(f"{HH}/overrides", json={"date": "2026-12-02", "kind": "lazy"}, headers=user.token)
+    assert resp.status_code == 201  # recalculates from 12-02
+
+    assert _plan(api_client, user, "2026-12-01", "2026-12-06") == {}
+    assert _plan(api_client, user, "2026-12-14", "2026-12-19") == {}
+    assert _meals(api_client, user, "2026-12-01", "2026-12-06") == []
+    assert _meals(api_client, user, "2026-12-14", "2026-12-19") == []
+    assert len(_plan(api_client, user, "2026-12-01", "2026-12-31")) == 15
+    # leftovers stop at the end of each stored run
+    assert _plan(api_client, user, "2026-12-20", "2026-12-20")["2026-12-20"]["kind"] == "cook"
+
+
+def test_change_before_today_is_clamped(api_client: TestClient, user: TestUser, monkeypatch):
+    (member,) = _setup(api_client, user)
+    before = _generate(api_client, user).json()
+    for module in (controller_config, plan_service):
+        monkeypatch.setattr(module, "planner_today", lambda: date(2026, 12, 10))
+
+    away = {"memberId": member["id"], "dateFrom": "2026-12-07", "dateTo": "2026-12-13"}
+    assert api_client.post(f"{HH}/attendance/exceptions", json=away, headers=user.token).status_code == 201
+
+    plan = _plan(api_client, user)
+    assert [plan[d["date"]]["mealplanEntryId"] for d in before[:3]] == [d["mealplanEntryId"] for d in before[:3]]
+    assert {plan[d]["kind"] for d in ("2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13")} == {"nobody_home"}
+
+
+def test_recalculation_without_members_is_noop(api_client: TestClient, user: TestUser):
+    (member,) = _setup(api_client, user)
+    _generate(api_client, user)
+    before = _meals(api_client, user)
+    assert api_client.delete(f"{HH}/members/{member['id']}", headers=user.token).status_code == 200
+    assert _meals(api_client, user) == before
+
+
+def test_failed_recalculation_never_fails_config_write(api_client: TestClient, user: TestUser, monkeypatch):
+    _setup(api_client, user)
+    _generate(api_client, user)
+
+    def fail(_self, _day):
+        raise RuntimeError("recalculation failed")
+
+    monkeypatch.setattr(plan_service.PlanService, "recalculate_from", fail)
+    resp = api_client.post(f"{HH}/overrides", json={"date": "2026-12-09", "kind": "lazy"}, headers=user.token)
+    assert resp.status_code == 201
+    assert [o["date"] for o in api_client.get(f"{HH}/overrides", headers=user.token).json()] == ["2026-12-09"]
+
+    resp = api_client.patch(f"{PLAN}/2026-12-07", json={"locked": True}, headers=user.token)
+    assert resp.status_code == 200
+    resp = api_client.patch(f"{PLAN}/2026-12-07", json={"locked": False}, headers=user.token)
+    assert resp.status_code == 200 and resp.json()["locked"] is False
+
+
+def test_note_locks_day_and_survives_regenerate(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    _generate(api_client, user)
+    resp = api_client.patch(f"{PLAN}/2026-12-08", json={"note": "Guests"}, headers=user.token)
+    assert resp.status_code == 200
+    assert (resp.json()["locked"], resp.json()["note"]) == (True, "Guests")
+
+    _generate(api_client, user)
+    assert _plan(api_client, user)["2026-12-08"]["note"] == "Guests"
+    assert _meal_on(api_client, user, "2026-12-08")["text"] == "Guests"
+
+
+def test_unlocking_drift_locked_day_replans_it(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    _generate(api_client, user)
+    entry = _meal_on(api_client, user, "2026-12-08")
+    body = entry | {"title": "Pizza with friends"}
+    resp = api_client.put(api_routes.households_mealplans_item_id(entry["id"]), json=body, headers=user.token)
+    assert resp.status_code == 200
+    _generate(api_client, user)
+    assert _plan(api_client, user)["2026-12-08"]["locked"] is True
+
+    resp = api_client.patch(f"{PLAN}/2026-12-08", json={"locked": False}, headers=user.token)
+    assert resp.status_code == 200
+    day = resp.json()
+    assert (day["locked"], day["source"]) == (False, "generated")
+    replanned = _meal_on(api_client, user, "2026-12-08")
+    assert replanned["id"] != entry["id"] and replanned["title"] != "Pizza with friends"
+
+    _generate(api_client, user)
+    assert _plan(api_client, user)["2026-12-08"]["locked"] is False
+
+
+def test_entry_in_another_household_is_left_alone(
+    api_client: TestClient, unique_user: TestUser, h2_user: TestUser, session: Session
+):
+    week = {"from": "2026-12-14", "to": "2026-12-20"}
+    _setup(api_client, unique_user)
+    assert _generate(api_client, unique_user, **week).status_code == 200
+    entry = _meal_on_range(api_client, unique_user, "2026-12-15", week)
+
+    # the entry's household follows its user: as if the user had moved to household B
+    session.execute(update(GroupMealPlan).where(GroupMealPlan.id == entry["id"]).values(user_id=h2_user.user_id))
+    session.commit()
+
+    assert _generate(api_client, unique_user, **week).status_code == 200
+    day = _plan(api_client, unique_user, week["from"], week["to"])["2026-12-15"]
+    assert (day["locked"], day["source"], day["mealplanEntryId"]) == (True, "manual", None)
+    theirs = _meal_on_range(api_client, h2_user, "2026-12-15", week)
+    assert (theirs["id"], theirs["title"], theirs["recipeId"]) == (entry["id"], entry["title"], entry["recipeId"])
+    assert all(e["id"] != entry["id"] for e in _meals(api_client, unique_user, week["from"], week["to"]))
+
+
+def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
+    return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)
