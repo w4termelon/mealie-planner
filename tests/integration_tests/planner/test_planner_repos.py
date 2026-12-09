@@ -1,4 +1,5 @@
 from datetime import date
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -10,9 +11,11 @@ from mealie.planner.schemas import (
     PlannerHouseholdSettingsSave,
     PlannerMemberPreferenceSave,
     PlannerMemberSave,
+    PlannerMoodPeriodSave,
     PlannerRecipeProfileSave,
     PlannerTagDimensionSave,
 )
+from mealie.schema.meal_plan.new_meal import PlanEntrySave
 from mealie.schema.recipe.recipe import RecipeDraft
 from mealie.schema.recipe.recipe_organizers import TagSave
 from tests.utils.factories import random_string
@@ -80,7 +83,7 @@ def test_deleting_recipe_nulls_plan_day_recipe(session: Session, unique_user: Te
     assert day.flags == ["missing_servings"]
 
     unique_user.repos.recipes.delete(recipe.slug)
-    session.expire_all()  # ON DELETE SET NULL happens in the database, not through the ORM
+    session.expire_all()  # the ORM backref nulls the column (SQLite doesn't enforce ON DELETE); drop stale instances
 
     assert repos.plan_days.get_one(day.id).recipe_id is None
 
@@ -105,3 +108,60 @@ def test_settings_defaults_and_group_scoped_repos(session: Session, unique_user:
         PlannerRecipeProfileSave(group_id=unique_user._group_id, recipe_id=recipe.id)
     )
     assert (profile.keeps_days, profile.batch_friendly, profile.effort_override) == (3, True, None)
+
+
+def test_mood_period_roundtrips_uuid_lists(session: Session, unique_user: TestUser):
+    repos = _repos(session, unique_user)
+    tag_ids = [_tag(unique_user).id, _tag(unique_user).id]
+    ranking = [uuid4(), uuid4()]
+
+    created = repos.moods.create(
+        PlannerMoodPeriodSave(
+            group_id=unique_user._group_id,
+            household_id=unique_user._household_id,
+            date_from=date(2026, 3, 1),
+            date_to=date(2026, 3, 7),
+            mood_tag_ids=tag_ids,
+            ai_ranking=ranking,
+        )
+    )
+    session.expire_all()
+    stored = repos.moods.get_one(created.id)
+
+    assert stored.mood_tag_ids == tag_ids
+    assert stored.ai_ranking == ranking
+
+
+def test_deleting_recipe_deletes_its_profile(session: Session, unique_user: TestUser):
+    repos = _repos(session, unique_user)
+    recipe = unique_user.repos.recipes.create(
+        RecipeDraft(user_id=unique_user.user_id, group_id=unique_user._group_id, name=random_string())
+    )
+    repos.recipe_profiles.create(PlannerRecipeProfileSave(group_id=unique_user._group_id, recipe_id=recipe.id))
+
+    unique_user.repos.recipes.delete(recipe.slug)
+    session.expire_all()
+
+    assert [p for p in repos.recipe_profiles.get_all() if p.recipe_id == recipe.id] == []
+
+
+def test_deleting_mealplan_entry_nulls_plan_day_entry(session: Session, unique_user: TestUser):
+    repos = _repos(session, unique_user)
+    entry = unique_user.repos.meals.create(
+        PlanEntrySave(date=date(2026, 4, 1), title="x", user_id=unique_user.user_id, group_id=unique_user._group_id)
+    )
+    day = repos.plan_days.create(
+        PlanDaySave(
+            group_id=unique_user._group_id,
+            household_id=unique_user._household_id,
+            date=date(2026, 4, 1),
+            kind="eat_out",
+            mealplan_entry_id=entry.id,
+        )
+    )
+    assert day.mealplan_entry_id == entry.id
+
+    unique_user.repos.meals.delete(entry.id)
+    session.expire_all()
+
+    assert repos.plan_days.get_one(day.id).mealplan_entry_id is None
