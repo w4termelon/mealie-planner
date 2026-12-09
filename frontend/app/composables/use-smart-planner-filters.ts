@@ -15,6 +15,8 @@ export function useSmartPlannerFilters() {
   }
 
   function clear() {
+    // no-op when nothing is set, so watchers on toRequest() do not fire needlessly
+    if (!favoritesOnly.value && Object.values(selected.value).every(v => !v.length)) return;
     selected.value = emptySelection();
     favoritesOnly.value = false;
   }
@@ -25,7 +27,7 @@ export function useSmartPlannerFilters() {
       cuisine: [...cuisine],
       mood: [...mood],
       flavor: [...flavor],
-      efforts: effort as NonNullable<PlannerFilters["efforts"]>,
+      efforts: [...effort] as NonNullable<PlannerFilters["efforts"]>,
       favoritesOnly: favoritesOnly.value,
     };
   }

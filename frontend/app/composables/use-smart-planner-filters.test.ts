@@ -26,4 +26,11 @@ describe("useSmartPlannerFilters", () => {
     f.clear();
     expect(f.toRequest()).toEqual({ cuisine: [], mood: [], flavor: [], efforts: [], favoritesOnly: false });
   });
+
+  it("clear keeps the same selection object when nothing is selected", () => {
+    const f = useSmartPlannerFilters();
+    const before = f.selected.value;
+    f.clear();
+    expect(f.selected.value).toBe(before);
+  });
 });

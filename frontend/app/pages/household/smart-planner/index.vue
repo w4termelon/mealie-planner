@@ -59,7 +59,7 @@ import SmartPlannerCalendar from "~/components/Domain/SmartPlanner/SmartPlannerC
 import SmartPlannerDayDialog from "~/components/Domain/SmartPlanner/SmartPlannerDayDialog.vue";
 import SmartPlannerGenerateDialog from "~/components/Domain/SmartPlanner/SmartPlannerGenerateDialog.vue";
 import SmartPlannerMoodDialog from "~/components/Domain/SmartPlanner/SmartPlannerMoodDialog.vue";
-import { addDays, localDate, parseDate } from "~/components/Domain/SmartPlanner/date-utils";
+import { addDays, dateFromQuery, localDate, parseDate } from "~/components/Domain/SmartPlanner/date-utils";
 import { useUserApi } from "~/composables/api";
 import { alert } from "~/composables/use-toast";
 import { icons } from "~/lib/icons";
@@ -74,7 +74,7 @@ const i18n = useI18n();
 useSeoMeta({ title: i18n.t("smart-planner.title") });
 
 const view = ref<"week" | "month">("week");
-const anchor = ref(new Date());
+const anchor = ref(dateFromQuery(useRoute().query.date) ?? new Date());
 const days = ref<PlanDayOut[]>([]);
 const loading = ref(false);
 const shuffling = ref(false);

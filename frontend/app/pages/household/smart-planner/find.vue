@@ -5,14 +5,14 @@
         {{ $t("smart-planner.find.title") }}
       </h1>
       <v-spacer />
-      <v-btn variant="text" to="/household/smart-planner">
+      <v-btn variant="text" :to="planLink(date)">
         {{ $t("smart-planner.find.back-to-plan") }}
       </v-btn>
     </div>
 
     <v-alert v-if="addedDate" type="success" variant="tonal" class="mb-4" data-test="added-notice">
       {{ $t("smart-planner.find.added", { date: dayLabel(addedDate, locale) }) }}
-      <nuxt-link to="/household/smart-planner">
+      <nuxt-link :to="planLink(addedDate)">
         {{ $t("smart-planner.find.back-to-plan") }}
       </nuxt-link>
     </v-alert>
@@ -20,20 +20,33 @@
     <SmartPlannerFilterPanel :filters="filters" />
     <v-text-field v-model="date" type="date" :label="$t('smart-planner.find.date')" class="mt-4" style="max-width: 220px" />
 
-    <v-list>
-      <v-list-item v-for="recipe in results" :key="recipe.id" :title="recipe.name">
-        <template #append>
-          <v-btn size="small" color="primary" :disabled="!date" :loading="addingId === recipe.id" @click="add(recipe.id)">
-            {{ $t("smart-planner.find.add", { date: date ? dayLabel(date, locale) : "" }) }}
-          </v-btn>
-        </template>
-      </v-list-item>
-      <v-list-item v-if="!results.length && !loading" :title="$t('smart-planner.find.no-results')" />
-    </v-list>
+    <v-row class="mt-2">
+      <v-col v-for="recipe in results" :key="recipe.id" cols="12" sm="6" md="4">
+        <RecipeCard :name="recipe.name" :slug="recipe.slug" :recipe-id="recipe.id" :image="recipe.image ?? undefined">
+          <template #actions>
+            <v-card-actions>
+              <v-btn
+                size="small"
+                color="primary"
+                :disabled="!date"
+                :loading="addingId === recipe.id"
+                @click.prevent.stop="add(recipe.id)"
+              >
+                {{ $t("smart-planner.find.add", { date: date ? dayLabel(date, locale) : "" }) }}
+              </v-btn>
+            </v-card-actions>
+          </template>
+        </RecipeCard>
+      </v-col>
+    </v-row>
+    <v-alert v-if="!results.length && !loading" type="info" variant="tonal">
+      {{ $t("smart-planner.find.no-results") }}
+    </v-alert>
   </v-container>
 </template>
 
 <script setup lang="ts">
+import RecipeCard from "~/components/Domain/Recipe/RecipeCard.vue";
 import SmartPlannerFilterPanel from "~/components/Domain/SmartPlanner/SmartPlannerFilterPanel.vue";
 import { addDays, dayLabel, localDate } from "~/components/Domain/SmartPlanner/date-utils";
 import { useUserApi } from "~/composables/api";
@@ -56,6 +69,8 @@ const loading = ref(false);
 const date = ref(localDate(addDays(new Date(), 1)));
 const addingId = ref<string | null>(null);
 const addedDate = ref("");
+
+const planLink = (d: string) => ({ path: "/household/smart-planner", query: d ? { date: d } : {} });
 
 let latestRequest = 0;
 async function search() {

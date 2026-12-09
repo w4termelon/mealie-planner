@@ -42,3 +42,10 @@ export function eachDate(from: string, to: string): string[] {
   for (let d = parseDate(from); localDate(d) <= to; d = addDays(d, 1)) out.push(localDate(d));
   return out;
 }
+
+/** Parses an optional `?date=YYYY-MM-DD` query value; anything that is not a real calendar date gives null. */
+export function dateFromQuery(value: unknown): Date | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const d = parseDate(value);
+  return localDate(d) === value ? d : null;
+}

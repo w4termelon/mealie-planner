@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localDate, rangeEnd } from "./date-utils";
+import { dateFromQuery, localDate, rangeEnd } from "./date-utils";
 
 describe("date-utils", () => {
   it("formats local dates without UTC shift", () => {
@@ -14,5 +14,15 @@ describe("date-utils", () => {
     ["2028-01-01", 12, "months", "2028-12-31"],
   ] as const)("rangeEnd %s +%i %s", (start, count, unit, expected) => {
     expect(rangeEnd(start, count, unit)).toBe(expected);
+  });
+});
+
+describe("dateFromQuery", () => {
+  it("parses a valid date and rejects invalid values", () => {
+    expect(localDate(dateFromQuery("2026-12-09")!)).toBe("2026-12-09");
+    expect(dateFromQuery("2026-02-31")).toBeNull();
+    expect(dateFromQuery("nope")).toBeNull();
+    expect(dateFromQuery(["2026-12-09"])).toBeNull();
+    expect(dateFromQuery(undefined)).toBeNull();
   });
 });
