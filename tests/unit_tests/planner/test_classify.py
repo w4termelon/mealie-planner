@@ -59,3 +59,9 @@ def test_classification_precedence():
     no_override = plan_input(monday, friday, members=(a,))
     assert classify_day(friday, no_override, {friday: "takeout"}) == "takeout"
     assert classify_day(monday, no_override, {}) == "normal"
+
+
+def test_zero_portion_member_home_is_nobody_home():
+    day = date(2026, 12, 7)
+    inp = plan_input(day, day, members=(member(0.0),))
+    assert classify_day(day, inp, {}) == "nobody_home"

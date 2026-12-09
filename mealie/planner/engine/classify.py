@@ -31,7 +31,7 @@ def rule_dates(rule: EatOutRule, start: date, end: date) -> set[date]:
 
 def classify_day(day: date, inp: PlanInput, rule_hits: dict[date, Literal["eat_out", "takeout"]]) -> DayClass:
     """nobody home > per-day override > recurring rule > normal."""
-    if not members_home(day, inp):
+    if portions_on(day, inp) == 0:
         return "nobody_home"
     if day in inp.overrides:
         return inp.overrides[day]
