@@ -36,12 +36,16 @@ def _consume_past_days(session: Session, household_id, today: date) -> None:
     session.commit()
 
 
-def _restock(session: Session, settings: m.PlannerHouseholdSettings, today: date) -> None:
-    repos = get_repositories(session, group_id=settings.group_id, household_id=settings.household_id)
+def _restock(session: Session, group_id, household_id, today: date) -> None:
+    repos = get_repositories(session, group_id=group_id, household_id=household_id)
+    settings = session.scalars(
+        select(m.PlannerHouseholdSettings).where(m.PlannerHouseholdSettings.household_id == household_id)
+    ).one_or_none()  # no row: the defaults, i.e. no target list
 
     shopping_list_id = None
-    if settings.shopping_list_id is not None and repos.group_shopping_lists.get_one(settings.shopping_list_id):
-        shopping_list_id = settings.shopping_list_id
+    target = settings.shopping_list_id if settings else None
+    if target is not None and repos.group_shopping_lists.get_one(target):
+        shopping_list_id = target
     else:
         first = repos.group_shopping_lists.page_all(
             PaginationQuery(page=1, per_page=1, order_by="created_at", order_direction=OrderDirection.asc)
@@ -63,7 +67,7 @@ def _restock(session: Session, settings: m.PlannerHouseholdSettings, today: date
 
     new_items: list[ShoppingListItemCreate] = []
     for item in session.scalars(
-        select(m.PlannerConvenienceItem).where(m.PlannerConvenienceItem.household_id == settings.household_id)
+        select(m.PlannerConvenienceItem).where(m.PlannerConvenienceItem.household_id == household_id)
     ):
         reserved = session.scalar(
             select(func.coalesce(func.sum(m.PlannerPlanDay.convenience_units), 0)).where(
@@ -91,14 +95,15 @@ def planner_daily(today: date | None = None) -> None:
     """Deduct convenience stock used on past days, then put low items on the shopping list."""
     today = today or planner_today()
     with session_context() as session:
-        households = [s.household_id for s in session.scalars(select(m.PlannerHouseholdSettings))]
-        for household_id in households:
+        # households that use the planner: those with settings or with members (settings default without a row)
+        households = set(
+            session.execute(select(m.PlannerHouseholdSettings.group_id, m.PlannerHouseholdSettings.household_id))
+        )
+        households |= set(session.execute(select(m.PlannerMember.group_id, m.PlannerMember.household_id)))
+        for group_id, household_id in households:
             try:
                 _consume_past_days(session, household_id, today)
-                settings = session.scalars(
-                    select(m.PlannerHouseholdSettings).where(m.PlannerHouseholdSettings.household_id == household_id)
-                ).one()
-                _restock(session, settings, today)
+                _restock(session, group_id, household_id, today)
             except Exception:
                 session.rollback()
                 logger.exception("planner daily job failed for household %s", household_id)

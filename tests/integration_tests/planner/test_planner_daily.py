@@ -4,7 +4,12 @@ import pytest
 from sqlalchemy.orm import Session
 
 from mealie.planner.repos import PlannerRepos
-from mealie.planner.schemas import PlanDaySave, PlannerConvenienceItemSave, PlannerHouseholdSettingsSave
+from mealie.planner.schemas import (
+    PlanDaySave,
+    PlannerConvenienceItemSave,
+    PlannerHouseholdSettingsSave,
+    PlannerMemberSave,
+)
 from mealie.planner.services.daily import planner_daily
 from mealie.schema.household.group_shopping_list import ShoppingListSave
 from tests.utils.factories import random_string
@@ -117,3 +122,17 @@ def test_one_failing_household_does_not_stop_others(session: Session, user: Test
     monkeypatch.setattr(daily, "_consume_past_days", boom)
     planner_daily(date(2026, 12, 10))  # must not raise
     assert len(calls) >= 1
+
+
+def test_household_with_members_but_no_settings_row(session: Session, user: TestUser):
+    scope = {"group_id": user._group_id, "household_id": user._household_id}
+    repos = _repos(session, user)
+    repos.members.create(PlannerMemberSave(name="Anna", **scope))
+    item = repos.convenience.create(PlannerConvenienceItemSave(name="Pizza", stock=3, min_stock=3, **scope))
+    shopping_list = _list(user)
+    _day(session, user, item, date(2026, 12, 9))
+
+    planner_daily(date(2026, 12, 10))
+
+    assert _stock(session, user, item) == 2
+    assert [(i.note, i.quantity) for i in _items(user, shopping_list)] == [("Pizza", 1)]
