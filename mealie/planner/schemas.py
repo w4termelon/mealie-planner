@@ -1,0 +1,256 @@
+import datetime
+from typing import Literal
+
+from pydantic import UUID4, ConfigDict, Field
+from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.interfaces import LoaderOption
+
+from mealie.planner.engine.types import DayKind, Dimension, Effort, PrefLevel
+from mealie.planner.models import PlannerPlanDay
+from mealie.schema._mealie import MealieModel, MealieOutModel
+from mealie.schema.recipe.recipe import RecipeSummary
+
+RuleKind = Literal["eat_out", "takeout"]
+OverrideKind = Literal["lazy", "eat_out", "takeout", "cook"]
+PlanSource = Literal["generated", "manual"]
+
+_FROM_ATTRS = ConfigDict(from_attributes=True)
+
+
+def _default_effort_by_weekday() -> dict[str, list[Effort]]:
+    return {str(d): ["fast", "normal"] if d < 5 else ["fast", "normal", "elaborate"] for d in range(7)}
+
+
+class _Scope(MealieModel):
+    group_id: UUID4
+
+
+class _HouseholdScope(_Scope):
+    household_id: UUID4
+
+
+# Tag dimension (group scoped)
+class PlannerTagDimensionCreate(MealieModel):
+    tag_id: UUID4
+    dimension: Dimension
+
+
+class PlannerTagDimensionSave(PlannerTagDimensionCreate, _Scope):
+    pass
+
+
+class PlannerTagDimensionOut(PlannerTagDimensionSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Recipe profile (group scoped)
+class PlannerRecipeProfileCreate(MealieModel):
+    recipe_id: UUID4
+    effort_override: Effort | None = None
+    keeps_days: int = 3
+    batch_friendly: bool = True
+
+
+class PlannerRecipeProfileSave(PlannerRecipeProfileCreate, _Scope):
+    pass
+
+
+class PlannerRecipeProfileOut(PlannerRecipeProfileSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Member
+class PlannerMemberCreate(MealieModel):
+    name: str
+    user_id: UUID4 | None = None
+    portion_factor: float = 1.0
+    active: bool = True
+
+
+class PlannerMemberSave(PlannerMemberCreate, _HouseholdScope):
+    pass
+
+
+class PlannerMemberOut(PlannerMemberSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Member preference
+class PlannerMemberPreferenceCreate(MealieModel):
+    member_id: UUID4
+    tag_id: UUID4
+    level: PrefLevel
+
+
+class PlannerMemberPreferenceSave(PlannerMemberPreferenceCreate, _HouseholdScope):
+    pass
+
+
+class PlannerMemberPreferenceOut(PlannerMemberPreferenceSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Attendance pattern
+class PlannerAttendancePatternCreate(MealieModel):
+    member_id: UUID4
+    weekday: int = Field(ge=0, le=6)
+    home: bool = True
+
+
+class PlannerAttendancePatternSave(PlannerAttendancePatternCreate, _HouseholdScope):
+    pass
+
+
+class PlannerAttendancePatternOut(PlannerAttendancePatternSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Attendance exception
+class PlannerAttendanceExceptionCreate(MealieModel):
+    member_id: UUID4
+    date_from: datetime.date
+    date_to: datetime.date
+    home: bool = False
+
+
+class PlannerAttendanceExceptionSave(PlannerAttendanceExceptionCreate, _HouseholdScope):
+    pass
+
+
+class PlannerAttendanceExceptionOut(PlannerAttendanceExceptionSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Eat-out rule
+class PlannerEatOutRuleCreate(MealieModel):
+    kind: RuleKind
+    rrule: str
+    start_date: datetime.date
+    end_date: datetime.date | None = None
+    active: bool = True
+    label: str = ""
+
+
+class PlannerEatOutRuleSave(PlannerEatOutRuleCreate, _HouseholdScope):
+    pass
+
+
+class PlannerEatOutRuleOut(PlannerEatOutRuleSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Day override
+class PlannerDayOverrideCreate(MealieModel):
+    date: datetime.date
+    kind: OverrideKind
+    note: str = ""
+
+
+class PlannerDayOverrideSave(PlannerDayOverrideCreate, _HouseholdScope):
+    pass
+
+
+class PlannerDayOverrideOut(PlannerDayOverrideSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Mood period
+class PlannerMoodPeriodCreate(MealieModel):
+    date_from: datetime.date
+    date_to: datetime.date
+    mood_tag_ids: list[UUID4] = []
+    ai_prompt: str | None = None
+
+
+class PlannerMoodPeriodSave(PlannerMoodPeriodCreate, _HouseholdScope):
+    ai_ranking: list[UUID4] | None = None
+
+
+class PlannerMoodPeriodOut(PlannerMoodPeriodSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Convenience item
+class PlannerConvenienceItemCreate(MealieModel):
+    name: str
+    brand: str = ""
+    feeds: float = 1.0
+    stock: int = 0
+    min_stock: int = 0
+
+
+class PlannerConvenienceItemSave(PlannerConvenienceItemCreate, _HouseholdScope):
+    pass
+
+
+class PlannerConvenienceItemOut(PlannerConvenienceItemSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+# Plan day
+class PlanDayCreate(MealieModel):
+    date: datetime.date
+    kind: DayKind
+    recipe_id: UUID4 | None = None
+    cooked_on: datetime.date | None = None
+    portions: float = 0.0
+    recipe_scale: float | None = None
+    convenience_item_id: UUID4 | None = None
+    convenience_units: int = 0
+    consumed: bool = False
+    locked: bool = False
+    source: PlanSource = "generated"
+    mealplan_entry_id: UUID4 | None = None
+    seed: int = 0
+    flags: list[str] = []
+
+
+class PlanDaySave(PlanDayCreate, _HouseholdScope):
+    pass
+
+
+class PlanDayOut(PlanDaySave, MealieOutModel):
+    id: UUID4
+    recipe: RecipeSummary | None = None
+    model_config = _FROM_ATTRS
+
+    @classmethod
+    def loader_options(cls) -> list[LoaderOption]:
+        return [selectinload(PlannerPlanDay.recipe).options(*RecipeSummary.loader_options())]
+
+
+# Household settings
+class PlannerHouseholdSettingsCreate(MealieModel):
+    default_horizon_weeks: int = 4
+    variety_window_days: int = 14
+    max_batch_days: int = 3
+    effort_by_weekday: dict[str, list[Effort]] = Field(default_factory=_default_effort_by_weekday)
+    ai_mood_enabled: bool = False
+    shopping_list_id: UUID4 | None = None
+
+
+class PlannerHouseholdSettingsSave(PlannerHouseholdSettingsCreate, _HouseholdScope):
+    pass
+
+
+class PlannerHouseholdSettingsOut(PlannerHouseholdSettingsSave, MealieOutModel):
+    id: UUID4
+    model_config = _FROM_ATTRS
+
+
+class PlannerFilters(MealieModel):
+    cuisine: list[UUID4] = []
+    mood: list[UUID4] = []
+    flavor: list[UUID4] = []
+    efforts: list[Effort] = []
+    favorites_only: bool = False
