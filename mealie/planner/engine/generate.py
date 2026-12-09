@@ -7,25 +7,26 @@ from uuid import UUID
 
 from .classify import classify_day, members_home, portions_on, rule_dates
 from .recipes import eligible, pick, score
-from .types import DayClass, PlanDay, PlanInput, RecipeCandidate
+from .types import DayClass, DayKind, PlanDay, PlanInput, RecipeCandidate
 
-_NOT_FOOD: frozenset[DayClass] = frozenset({"nobody_home", "eat_out", "takeout"})
+_NOT_FOOD: dict[DayClass, DayKind] = {"nobody_home": "nobody_home", "eat_out": "eat_out", "takeout": "takeout"}
 _SCALE_STEP = 0.25
 
 
 def _scale(total_portions: float, servings: float) -> float:
-    return max(round(total_portions / servings / _SCALE_STEP) * _SCALE_STEP, _SCALE_STEP)
+    return max(math.floor(total_portions / servings / _SCALE_STEP + 0.5) * _SCALE_STEP, _SCALE_STEP)
 
 
 def _choose(
     day: date, span: list[date], inp: PlanInput, history: dict[UUID, list[date]], rng: Random
-) -> RecipeCandidate | None:
-    """Pick a recipe for the longest span (shrinking from the end) that has any eligible candidate."""
+) -> tuple[RecipeCandidate, list[date]] | None:
+    """Pick a recipe for the longest span prefix (shrinking from the end) that has any eligible candidate."""
+    span = list(span)
     while span:
         people = frozenset(m.id for d in span for m in members_home(d, inp))
         cands = [r for r in inp.recipes if eligible(r, day, span, people, inp, history, inp.tag_dimension)]
         if cands:
-            return pick([(score(r, day, people, inp), r) for r in cands], rng)
+            return pick([(score(r, day, people, inp), r) for r in cands], rng), span
         span.pop()
     return None
 
@@ -51,10 +52,11 @@ def _build_span(
     for d in dates[dates.index(day) + 1 :]:
         if len(span) >= max_batch_days:
             break
-        if d in locked or cls[d] == "cook":
-            break  # ponytail: any locked day ends the batch, even a locked eat-out
-        if cls[d] in _NOT_FOOD:
-            continue
+        kind = locked[d].kind if d in locked else cls[d]
+        if kind in _NOT_FOOD:
+            continue  # never receives leftovers, but still counts against shelf life
+        if d in locked or kind == "cook":
+            break
         span.append(d)
     return span
 
@@ -64,6 +66,7 @@ def generate(inp: PlanInput) -> list[PlanDay]:
     recipes = {r.id: r for r in inp.recipes}
     # a locked cook day whose recipe is unknown is planned normally
     locked = {d: p for d, p in inp.locked.items() if p.kind != "cook" or p.recipe_id in recipes}
+    locked_recipe = {d: recipes[p.recipe_id] for d, p in locked.items() if p.kind == "cook" and p.recipe_id}
 
     history: dict[UUID, list[date]] = defaultdict(list, {k: list(v) for k, v in inp.history.items()})
     for r in inp.recipes:
@@ -95,7 +98,7 @@ def generate(inp: PlanInput) -> list[PlanDay]:
             continue
         if not is_locked:
             if cls[day] in _NOT_FOOD:
-                out.append(PlanDay(day, cls[day], portions))  # type: ignore[arg-type]  # same literals as DayKind
+                out.append(PlanDay(day, _NOT_FOOD[cls[day]], portions))
                 continue
             if day in covered and cls[day] != "cook":
                 out.append(covered[day])
@@ -106,7 +109,7 @@ def generate(inp: PlanInput) -> list[PlanDay]:
 
         span = _build_span(day, dates, cls, locked, inp.settings.max_batch_days)
         if is_locked:
-            recipe = recipes[locked[day].recipe_id]  # type: ignore[index]  # filtered above
+            recipe = locked_recipe[day]
             while len(span) > 1 and not ((span[-1] - day).days < recipe.keeps_days and recipe.batch_friendly):
                 span.pop()
         else:
@@ -114,7 +117,7 @@ def generate(inp: PlanInput) -> list[PlanDay]:
             if chosen is None:
                 out.append(PlanDay(day, "no_match", portions))
                 continue
-            recipe = chosen
+            recipe, span = chosen
 
         flags: frozenset[str] = frozenset()
         scale = 1.0
