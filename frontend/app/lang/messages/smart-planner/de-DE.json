@@ -119,7 +119,8 @@
     "date-to": "Bis",
     "home": "Zuhause",
     "away": "Abwesend",
-    "add-exception": "Ausnahme hinzufügen"
+    "add-exception": "Ausnahme hinzufügen",
+    "inactive": "Inaktiv"
   },
   "convenience": {
     "title": "Fertiggerichte-Vorrat",
