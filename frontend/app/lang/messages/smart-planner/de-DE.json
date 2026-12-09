@@ -126,6 +126,8 @@
     "inactive": "Inaktiv"
   },
   "convenience": {
+    "edit": "Bearbeiten",
+    "cancel": "Abbrechen",
     "title": "Fertiggerichte-Vorrat",
     "add": "Artikel hinzufügen",
     "name": "Name",

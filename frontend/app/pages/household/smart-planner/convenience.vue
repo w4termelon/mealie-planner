@@ -6,9 +6,9 @@
     </h1>
 
     <v-card class="mb-6" data-test="convenience-form">
-      <v-card-title>{{ $t("smart-planner.convenience.add") }}</v-card-title>
+      <v-card-title>{{ $t(editingId ? "smart-planner.convenience.edit" : "smart-planner.convenience.add") }}</v-card-title>
       <v-card-text class="d-flex flex-wrap ga-3">
-        <v-text-field v-model="draft.name" :label="$t('smart-planner.convenience.name')" hide-details style="max-width: 220px" />
+        <v-text-field v-model="draft.name" data-test="convenience-name" :label="$t('smart-planner.convenience.name')" hide-details style="max-width: 220px" />
         <v-text-field v-model="draft.brand" :label="$t('smart-planner.convenience.brand')" hide-details style="max-width: 200px" />
         <v-text-field
           v-model.number="draft.feeds"
@@ -39,8 +39,11 @@
         {{ error }}
       </v-alert>
       <v-card-actions>
-        <v-btn color="primary" :disabled="!draft.name" @click="create">
-          {{ $t("smart-planner.convenience.add") }}
+        <v-btn color="primary" data-test="convenience-submit" :disabled="!draft.name" @click="submit">
+          {{ $t(editingId ? "smart-planner.save" : "smart-planner.convenience.add") }}
+        </v-btn>
+        <v-btn v-if="editingId" variant="text" @click="reset">
+          {{ $t("smart-planner.convenience.cancel") }}
         </v-btn>
       </v-card-actions>
     </v-card>
@@ -74,6 +77,9 @@
         <v-btn icon variant="outlined" size="small" :aria-label="$t('smart-planner.convenience.increase')" @click="adjust(item.id, 1)">
           <v-icon>{{ icons.create }}</v-icon>
         </v-btn>
+        <v-btn variant="text" :data-test="`edit-${item.id}`" @click="edit(item)">
+          {{ $t("smart-planner.convenience.edit") }}
+        </v-btn>
         <v-btn variant="text" color="error" @click="remove(item.id)">
           {{ $t("smart-planner.rules.delete") }}
         </v-btn>
@@ -100,20 +106,37 @@ const items = ref<PlannerConvenienceItemOut[]>([]);
 const error = ref("");
 const emptyDraft = () => ({ name: "", brand: "", feeds: 2, stock: 0, minStock: 1 });
 const draft = reactive(emptyDraft());
+const editingId = ref<string | null>(null);
 
 async function load() {
   const { data } = await api.smartPlanner.getConvenience();
   items.value = data ?? [];
 }
 
-async function create() {
+function reset() {
+  editingId.value = null;
   error.value = "";
-  const { error: err } = await api.smartPlanner.createConvenience({ ...draft });
+  Object.assign(draft, emptyDraft());
+}
+
+// the form edits an existing item until it is saved or cancelled
+function edit(item: PlannerConvenienceItemOut) {
+  reset();
+  editingId.value = item.id;
+  Object.assign(draft, { name: item.name, brand: item.brand, feeds: item.feeds, stock: item.stock, minStock: item.minStock });
+}
+
+async function submit() {
+  error.value = "";
+  const body = { ...draft };
+  const { error: err } = editingId.value
+    ? await api.smartPlanner.updateConvenience(editingId.value, body)
+    : await api.smartPlanner.createConvenience(body);
   if (err) {
     error.value = apiErrorMessage(err, i18n.t("smart-planner.error"));
     return;
   }
-  Object.assign(draft, emptyDraft());
+  reset();
   await load();
 }
 

@@ -126,6 +126,8 @@
     "inactive": "Inactive"
   },
   "convenience": {
+    "edit": "Edit",
+    "cancel": "Cancel",
     "title": "Convenience stock",
     "add": "Add item",
     "name": "Name",
