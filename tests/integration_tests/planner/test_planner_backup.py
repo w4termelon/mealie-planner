@@ -27,6 +27,9 @@ def test_planner_data_survives_backup_restore(session: Session, unique_user: Tes
     )
     effort = {str(d): ["fast"] for d in range(7)}
     settings = repos.settings.create(PlannerHouseholdSettingsSave(effort_by_weekday=effort, **scope))
+    # Reading the created rows back left this session in an open transaction; on PostgreSQL its
+    # table locks would block the restore's DROP statements forever.
+    session.commit()
 
     backup_v2 = BackupV2(get_app_settings().DB_URL)
     path = backup_v2.backup()
