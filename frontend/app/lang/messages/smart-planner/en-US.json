@@ -119,7 +119,8 @@
     "date-to": "To",
     "home": "Home",
     "away": "Away",
-    "add-exception": "Add exception"
+    "add-exception": "Add exception",
+    "inactive": "Inactive"
   },
   "convenience": {
     "title": "Convenience stock",

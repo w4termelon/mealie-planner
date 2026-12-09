@@ -10,16 +10,21 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="member in members" :key="member.id">
-          <td>{{ member.name }}</td>
+        <tr v-for="member in members" :key="member.id" :class="{ 'text-medium-emphasis': member.active === false }">
+          <td>
+            {{ member.name }}
+            <v-chip v-if="member.active === false" size="x-small" class="ml-2" data-test="inactive-chip">
+              {{ $t("smart-planner.attendance.inactive") }}
+            </v-chip>
+          </td>
           <td v-for="day in 7" :key="day" class="text-center">
-            <input
+            <v-checkbox-btn
               v-model="home[`${member.id}:${day - 1}`]"
-              type="checkbox"
-              class="attendance-toggle"
+              density="compact"
+              hide-details
               :data-test="`attendance-${member.id}-${day - 1}`"
               :aria-label="`${member.name} ${weekdayLabels[day - 1]}`"
-            >
+            />
           </td>
         </tr>
       </tbody>
@@ -34,7 +39,7 @@
 import type { PlannerAttendancePatternCreate } from "~/lib/api/types/smart-planner";
 
 const props = defineProps<{
-  members: { id: string; name: string }[];
+  members: { id: string; name: string; active?: boolean }[];
   pattern: { memberId: string; weekday: number; home: boolean }[];
 }>();
 const emit = defineEmits<{ save: [pattern: PlannerAttendancePatternCreate[]] }>();

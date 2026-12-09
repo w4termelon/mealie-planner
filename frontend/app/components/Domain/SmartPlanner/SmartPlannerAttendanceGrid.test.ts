@@ -10,7 +10,7 @@ describe("SmartPlannerAttendanceGrid", () => {
   });
 
   it("emits one row per member and weekday, defaulting to home", async () => {
-    const members = [{ id: "m1", name: "Ann" }, { id: "m2", name: "Bob" }];
+    const members = [{ id: "m1", name: "Ann" }, { id: "m2", name: "Bob", active: false }];
     const pattern = [{ memberId: "m2", weekday: 2, home: false }];
     const w = mount(SmartPlannerAttendanceGrid, { props: { members, pattern },
       global: {
@@ -26,6 +26,7 @@ describe("SmartPlannerAttendanceGrid", () => {
     await w.find("[data-test=attendance-m1-0]").setValue(false);
     await w.find("[data-test=attendance-save]").trigger("click");
 
+    expect(w.findAll("[data-test=inactive-chip]")).toHaveLength(1);
     const payload = w.emitted("save")![0]![0] as { memberId: string; weekday: number; home: boolean }[];
     expect(payload).toHaveLength(14);
     expect(payload.find(r => r.memberId === "m1" && r.weekday === 0)!.home).toBe(false);
