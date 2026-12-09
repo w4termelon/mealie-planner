@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date, timedelta
 from functools import cached_property
 from typing import Any
@@ -9,12 +10,14 @@ from mealie.planner import schemas as s
 from mealie.planner.engine.classify import rule_dates
 from mealie.planner.engine.types import EatOutRule
 from mealie.planner.repos import PlannerRepos
+from mealie.planner.services.ai_mood import mood_candidates, rank_for_mood
 from mealie.planner.services.plan_service import PlanService
 from mealie.planner.services.today import planner_today
 from mealie.routes._base.base_controllers import BaseUserController
 from mealie.routes._base.controller import controller
 from mealie.routes._base.permissions import Perm, not_found, require
 from mealie.routes._base.routers import UserAPIRouter
+from mealie.services.openai.openai import OpenAIService
 
 router = UserAPIRouter(prefix="/households/smart-planner", tags=["Households: Smart Planner"])
 
@@ -55,12 +58,12 @@ class PlannerConfigController(BaseUserController):
         if not self.repos.tags.get_one(tag_id):
             raise not_found("Tag not found.")
 
-    def _create(self, repo, save_cls, data):
-        return repo.create(save_cls(**data.model_dump(), **self._scope))
+    def _create(self, repo, save_cls, data, **extra):
+        return repo.create(save_cls(**data.model_dump(), **self._scope, **extra))
 
-    def _update(self, repo, save_cls, item_id, data):
+    def _update(self, repo, save_cls, item_id, data, **extra):
         self._one(repo, item_id)
-        return repo.update(item_id, save_cls(**data.model_dump(), **self._scope))
+        return repo.update(item_id, save_cls(**data.model_dump(), **self._scope, **extra))
 
     def _delete(self, repo, item_id):
         self._one(repo, item_id)
@@ -237,20 +240,33 @@ class PlannerConfigController(BaseUserController):
         for tag_id in data.mood_tag_ids:
             self._tag(tag_id)
 
+    def _rank_mood(self, data: s.PlannerMoodPeriodCreate) -> tuple[list[UUID4] | None, bool]:
+        """The AI ranking for the mood and whether the AI was meant to run but gave nothing (-> mood-tag fallback)."""
+        if not (data.ai_prompt and data.ai_prompt.strip() and self.get_settings().ai_mood_enabled):
+            return None, False
+        names = {t.id: t.name for t in self.repos.tags.get_all()}
+        # the route is sync (threadpool), so there is no running loop here
+        ranking = asyncio.run(
+            rank_for_mood(OpenAIService(self.repos), data.ai_prompt, mood_candidates(self.planner), names)
+        )
+        return (list(ranking) if ranking else None), ranking is None
+
     @router.post("/moods", response_model=s.PlannerMoodPeriodOut, status_code=201)
     def create_mood(self, data: s.PlannerMoodPeriodCreate):
         self._check_mood_tags(data)
-        out = self._create(self.planner.moods, s.PlannerMoodPeriodSave, data)
+        ranking, fallback = self._rank_mood(data)
+        out = self._create(self.planner.moods, s.PlannerMoodPeriodSave, data, ai_ranking=ranking)
         self.on_config_changed(data.date_from)
-        return out
+        return out.model_copy(update={"ai_fallback": fallback})
 
     @router.put("/moods/{item_id}", response_model=s.PlannerMoodPeriodOut)
     def update_mood(self, item_id: UUID4, data: s.PlannerMoodPeriodCreate):
         old = self._one(self.planner.moods, item_id)
         self._check_mood_tags(data)
-        out = self._update(self.planner.moods, s.PlannerMoodPeriodSave, item_id, data)
+        ranking, fallback = self._rank_mood(data)
+        out = self._update(self.planner.moods, s.PlannerMoodPeriodSave, item_id, data, ai_ranking=ranking)
         self.on_config_changed(min(old.date_from, data.date_from))
-        return out
+        return out.model_copy(update={"ai_fallback": fallback})
 
     @router.delete("/moods/{item_id}", response_model=s.PlannerMoodPeriodOut)
     def delete_mood(self, item_id: UUID4):

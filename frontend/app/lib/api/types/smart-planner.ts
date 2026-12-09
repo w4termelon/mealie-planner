@@ -245,6 +245,7 @@ export interface PlannerMoodPeriodOut {
   aiPrompt: string | null;
   aiRanking: string[] | null;
   id: string;
+  aiFallback: boolean;
 }
 export interface PlannerRecipeProfileCreate {
   recipeId: string;
