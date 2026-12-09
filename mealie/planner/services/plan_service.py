@@ -1,5 +1,6 @@
 import random
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -110,9 +111,12 @@ class PlanService:
         return any(mem.active for mem in self.prepos.members.get_all())
 
     def generate(self, start: date, end: date, filters: PlannerFilters | None, seed: int | None) -> list[PlanDayOut]:
+        """Plans `start`..`end`; days before today are history and are never rewritten (Ruling 26)."""
         if not self._has_members():
             raise HTTPException(422, detail=ErrorResponse.respond(message=NO_MEMBERS))
-        self._run([(start, end, random.randrange(SEED_LIMIT) if seed is None else seed)], filters)
+        first = max(start, planner_today())
+        if first <= end:
+            self._run([(first, end, random.randrange(SEED_LIMIT) if seed is None else seed)], filters)
         return self.get(start, end)
 
     def shuffle(self, start: date, end: date) -> list[PlanDayOut]:
@@ -272,7 +276,11 @@ class PlanService:
         self._sync_drift(rows, items)
         self.session.flush()
 
-        inp = load_input(self.prepos, self.repos, start, end, filters, seed)
+        carry = self._carry(rows, start)
+        inp = replace(
+            load_input(self.prepos, self.repos, start, end, filters, seed),
+            carry={day: plan_day for day, (plan_day, _) in carry.items()},
+        )
         days = run_engine(inp)
         labels = self._labels(inp)
 
@@ -293,8 +301,30 @@ class PlanService:
                 stored[d.date].seed = seed  # a range keeps the seed of the run that last planned it
                 self._refresh_locked(stored[d.date], d)
             else:
-                self._add_day(d, seed, names, items, labels)
+                # carried leftovers keep their batch's seed, so a later recalculation re-plans the batch as one
+                day_seed = carry[d.date][1] if d.kind == "leftovers" and d.date in carry else seed
+                self._add_day(d, day_seed, names, items, labels)
         self.session.flush()  # the next segment's history reads these rows
+
+    def _carry(self, rows: list[PlannerPlanDay], start: date) -> dict[date, tuple[PlanDay, int]]:
+        """Unlocked leftovers in the range of a batch cooked before `start`, with their seed.
+
+        That cooking is not re-planned here, so its leftovers stay leftovers instead of becoming a new cook day.
+        """
+        early = [
+            r
+            for r in rows
+            if r.kind == "leftovers" and not r.locked and r.recipe_id and r.cooked_on and r.cooked_on < start
+        ]
+        if not early:
+            return {}
+        first = min(r.cooked_on for r in early if r.cooked_on)
+        cooks = {(r.date, r.recipe_id) for r in plan_rows(self.prepos, first, start) if r.kind == "cook"}
+        return {
+            r.date: (PlanDay(r.date, "leftovers", r.portions, r.recipe_id, cooked_on=r.cooked_on), r.seed)
+            for r in early
+            if (r.cooked_on, r.recipe_id) in cooks
+        }
 
     def _refresh_locked(self, row: PlannerPlanDay, d: PlanDay) -> None:
         """A locked cook day keeps its recipe, but portions and scale follow the new coverage."""

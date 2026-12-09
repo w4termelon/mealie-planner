@@ -88,7 +88,7 @@ def generate(inp: PlanInput) -> list[PlanDay]:
     dates = [inp.start + timedelta(days=i) for i in range((inp.end - inp.start).days + 1)]
     cls = {d: classify_day(d, inp, rule_hits) for d in dates}
 
-    covered: dict[date, PlanDay] = {}
+    covered = {d: replace(p, portions=portions_on(d, inp)) for d, p in inp.carry.items()}
     out: list[PlanDay] = []
     for day in dates:
         portions = portions_on(day, inp)

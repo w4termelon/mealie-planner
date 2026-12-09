@@ -17,7 +17,7 @@
       <v-btn color="primary" @click="generateOpen = true">
         {{ $t("smart-planner.generate") }}
       </v-btn>
-      <v-btn @click="shuffleOpen = true">
+      <v-btn :disabled="shuffleFrom > to" @click="shuffleOpen = true">
         {{ $t("smart-planner.shuffle") }}
       </v-btn>
       <v-btn @click="moodOpen = true">
@@ -122,9 +122,15 @@ async function onGenerated(start: string) {
   if (before === from.value + to.value) await load();
 }
 
+// past days are never re-planned (the server clamps too)
+const shuffleFrom = computed(() => {
+  const today = localDate(new Date());
+  return from.value < today ? today : from.value;
+});
+
 async function shuffle() {
   shuffling.value = true;
-  const { error } = await api.smartPlanner.shuffle({ from: from.value, to: to.value });
+  const { error } = await api.smartPlanner.shuffle({ from: shuffleFrom.value, to: to.value });
   shuffling.value = false;
   if (error) {
     alert.error(i18n.t("smart-planner.error"));

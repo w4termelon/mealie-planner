@@ -121,3 +121,5 @@ class PlanInput:
     filters: Filters | None
     seed: int
     tag_dimension: dict[UUID, Dimension] = field(default_factory=dict)
+    # leftovers of a batch cooked before `start`: they cover their day unless it is no longer a food day
+    carry: dict[date, PlanDay] = field(default_factory=dict)

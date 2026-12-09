@@ -531,5 +531,65 @@ def test_recalculation_keeps_generation_boundaries(api_client: TestClient, user:
     assert plan["2026-12-14"]["kind"] == "cook"
 
 
+def _today(monkeypatch, day: date) -> None:
+    for module in (controller_config, plan_service):
+        monkeypatch.setattr(module, "planner_today", lambda: day)
+
+
+def test_config_write_keeps_todays_leftovers_of_an_earlier_cook(api_client: TestClient, user: TestUser, monkeypatch):
+    _setup(api_client, user)
+    days = _generate(api_client, user).json()
+    assert [d["kind"] for d in days[:3]] == ["cook", "leftovers", "leftovers"]
+    _today(monkeypatch, date(2026, 12, 8))
+
+    assert api_client.post(f"{HH}/convenience", json={"name": "Pizza"}, headers=user.token).status_code == 201
+
+    plan = _plan(api_client, user)
+    for d in ("2026-12-08", "2026-12-09"):
+        assert (plan[d]["kind"], plan[d]["cookedOn"], plan[d]["recipeId"]) == (
+            "leftovers",
+            "2026-12-07",
+            days[0]["recipeId"],
+        )
+    assert plan["2026-12-07"]["mealplanEntryId"] == days[0]["mealplanEntryId"]  # the past is untouched
+
+
+def test_generate_inside_a_batch_keeps_its_leftovers(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    days = _generate(api_client, user).json()
+
+    resp = _generate(api_client, user, **{"from": "2026-12-08", "to": "2026-12-13"})
+    assert resp.status_code == 200
+    plan = _plan(api_client, user)
+    assert [(plan[d]["kind"], plan[d]["cookedOn"]) for d in ("2026-12-08", "2026-12-09")] == [
+        ("leftovers", "2026-12-07"),
+        ("leftovers", "2026-12-07"),
+    ]
+    assert plan["2026-12-10"]["kind"] == "cook"
+    assert plan["2026-12-07"]["recipeId"] == days[0]["recipeId"]
+
+
+def test_generate_and_shuffle_never_rewrite_past_days(api_client: TestClient, user: TestUser, monkeypatch):
+    from mealie.planner.services.daily import planner_daily
+
+    _setup(api_client, user)
+    api_client.get(f"{HH}/settings", headers=user.token)  # the daily job visits households with settings
+    item = api_client.post(f"{HH}/convenience", json={"name": "Pizza", "stock": 3}, headers=user.token).json()
+    api_client.post(f"{HH}/overrides", json={"date": "2026-12-07", "kind": "lazy"}, headers=user.token)
+    before = _generate(api_client, user).json()[0]
+    assert (before["kind"], before["convenienceItemId"]) == ("convenience", item["id"])
+
+    _today(monkeypatch, date(2026, 12, 8))
+    planner_daily(date(2026, 12, 8))
+    assert api_client.post(f"{PLAN}/shuffle", json=WEEK, headers=user.token).status_code == 200
+    assert _generate(api_client, user).status_code == 200
+    planner_daily(date(2026, 12, 8))
+
+    day = _plan(api_client, user)["2026-12-07"]
+    assert (day["id"], day["consumed"], day["mealplanEntryId"]) == (before["id"], True, before["mealplanEntryId"])
+    stock = next(c for c in api_client.get(f"{HH}/convenience", headers=user.token).json() if c["id"] == item["id"])
+    assert stock["stock"] == 2  # deducted once
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)

@@ -3,7 +3,13 @@
     <v-card>
       <v-card-title>{{ $t("smart-planner.generate-dialog.title") }}</v-card-title>
       <v-card-text>
-        <v-text-field v-model="start" type="date" :label="$t('smart-planner.generate-dialog.start')" />
+        <v-text-field
+          v-model="start"
+          type="date"
+          :min="today"
+          :error="start < today"
+          :label="$t('smart-planner.generate-dialog.start')"
+        />
         <div class="d-flex ga-2">
           <v-select v-model="count" :items="COUNTS" :label="$t('smart-planner.generate-dialog.length')" />
           <v-select v-model="unit" :items="units" />
@@ -16,7 +22,7 @@
         </div>
       </v-card-text>
       <v-card-actions class="justify-end">
-        <v-btn color="primary" :loading="saving" :disabled="!start" @click="submit">
+        <v-btn color="primary" :loading="saving" :disabled="!start || start < today" @click="submit">
           {{ $t("smart-planner.generate-dialog.submit") }}
         </v-btn>
       </v-card-actions>
@@ -37,6 +43,7 @@ const i18n = useI18n();
 
 const COUNTS = Array.from({ length: 12 }, (_, i) => i + 1);
 
+const today = localDate(new Date()); // past days are never re-planned
 const start = ref(localDate(addDays(new Date(), 1)));
 const count = ref(2);
 const unit = ref<"weeks" | "months">("weeks");

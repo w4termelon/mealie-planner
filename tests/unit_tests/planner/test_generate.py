@@ -229,3 +229,15 @@ def test_same_seed_same_plan_new_seed_differs():
     seq_a = [names[d.recipe_id] for d in generate(inp)]
     seq_b = [names[d.recipe_id] for d in generate(replace(inp, seed=SEED_B))]
     assert seq_a != seq_b
+
+
+def test_carried_leftovers_cover_their_days_unless_no_longer_food_days():
+    m = member()
+    cooked = uuid4()
+    carry = {d: PlanDay(d, "leftovers", 1.0, cooked, cooked_on=MON) for d in (day(8), day(9))}
+    away = AttendanceException(m.id, day(9), day(9), False)
+    inp = plan_input(day(8), day(11), members=(m,), recipes=many(10), carry=carry, exceptions=(away,))
+    out = by_date(inp)
+    assert (out[day(8)].kind, out[day(8)].recipe_id, out[day(8)].cooked_on) == ("leftovers", cooked, MON)
+    assert out[day(9)].kind == "nobody_home"
+    assert out[day(10)].kind == "cook"
