@@ -1,5 +1,6 @@
 <template>
   <v-container class="lg-container">
+    <SmartPlannerSubNav />
     <div class="d-flex flex-wrap align-center ga-2 mb-4">
       <h1 class="text-h5">
         {{ $t("smart-planner.title") }}
@@ -21,9 +22,6 @@
       </v-btn>
       <v-btn @click="moodOpen = true">
         {{ $t("smart-planner.mood") }}
-      </v-btn>
-      <v-btn to="/household/smart-planner/find">
-        {{ $t("smart-planner.find.title") }}
       </v-btn>
     </div>
 
@@ -55,6 +53,7 @@
 </template>
 
 <script setup lang="ts">
+import SmartPlannerSubNav from "~/components/Domain/SmartPlanner/SmartPlannerSubNav.vue";
 import SmartPlannerCalendar from "~/components/Domain/SmartPlanner/SmartPlannerCalendar.vue";
 import SmartPlannerDayDialog from "~/components/Domain/SmartPlanner/SmartPlannerDayDialog.vue";
 import SmartPlannerGenerateDialog from "~/components/Domain/SmartPlanner/SmartPlannerGenerateDialog.vue";
