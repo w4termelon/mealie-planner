@@ -54,11 +54,22 @@
   },
   "error": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
   "filters": {
+    "cuisine": "Küche",
+    "mood": "Stimmung",
+    "flavor": "Geschmack",
     "favorites-only": "Nur Favoriten",
     "effort": "Aufwand",
     "effort-fast": "Schnell",
     "effort-normal": "Normal",
     "effort-elaborate": "Aufwendig"
   },
-  "not-planned": "Nicht geplant"
+  "not-planned": "Nicht geplant",
+  "find": {
+    "title": "Rezept finden",
+    "no-results": "Keine Rezepte passen zu diesen Filtern.",
+    "date": "Plandatum",
+    "add": "Am {date} zum Plan hinzufügen",
+    "added": "Am {date} zum Plan hinzugefügt.",
+    "back-to-plan": "Zurück zum Plan"
+  }
 }

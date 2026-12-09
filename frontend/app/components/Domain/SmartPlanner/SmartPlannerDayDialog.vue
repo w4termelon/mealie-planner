@@ -21,17 +21,7 @@
         <div class="text-subtitle-2 mt-4">
           {{ $t("smart-planner.day.swap-recipe") }}
         </div>
-        <v-switch v-model="filters.favoritesOnly" :label="$t('smart-planner.filters.favorites-only')" hide-details @update:model-value="loadSuggestions" />
-        <v-select
-          v-model="filters.efforts"
-          :items="EFFORTS.map(e => ({ title: $t(`smart-planner.filters.effort-${e}`), value: e }))"
-          :label="$t('smart-planner.filters.effort')"
-          multiple
-          chips
-          clearable
-          hide-details
-          @update:model-value="loadSuggestions"
-        />
+        <SmartPlannerFilterPanel :filters="filters" />
         <v-list>
           <v-list-item v-for="recipe in suggestions" :key="recipe.id" :title="recipe.name" @click="pick(recipe.id)" />
           <v-list-item v-if="!suggestions.length && !loading" :title="$t('smart-planner.day.suggestions-empty')" />
@@ -48,9 +38,11 @@
 
 <script setup lang="ts">
 import { useUserApi } from "~/composables/api";
+import SmartPlannerFilterPanel from "./SmartPlannerFilterPanel.vue";
 import { dayLabel } from "./date-utils";
 import { alert } from "~/composables/use-toast";
-import type { PlanDayOut, PlannerDayOverrideCreate, PlannerFilters, RecipeSummary } from "~/lib/api/types/smart-planner";
+import { useSmartPlannerFilters } from "~/composables/use-smart-planner-filters";
+import type { PlanDayOut, PlannerDayOverrideCreate, RecipeSummary } from "~/lib/api/types/smart-planner";
 
 const props = defineProps<{ modelValue: boolean; day: PlanDayOut | null }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean]; "changed": [] }>();
@@ -60,14 +52,13 @@ const i18n = useI18n();
 const { locale } = i18n;
 
 const OVERRIDE_KINDS: PlannerDayOverrideCreate["kind"][] = ["lazy", "eat_out", "takeout", "cook"];
-const EFFORTS = ["fast", "normal", "elaborate"] as const;
 
 const note = ref("");
 const locked = ref(false);
 const saving = ref(false);
 const loading = ref(false);
 const suggestions = ref<RecipeSummary[]>([]);
-const filters = reactive<PlannerFilters>({ efforts: [], favoritesOnly: false });
+const filters = useSmartPlannerFilters();
 
 function kindKey(kind: string) {
   return kind.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
@@ -78,7 +69,7 @@ async function loadSuggestions() {
   if (!props.day) return;
   const request = ++latestRequest;
   loading.value = true;
-  const { data } = await api.smartPlanner.suggestions(props.day.date, filters);
+  const { data } = await api.smartPlanner.suggestions(props.day.date, filters.toRequest());
   if (request !== latestRequest) return; // a newer request owns the list and the loading state
   suggestions.value = data ?? [];
   loading.value = false;
@@ -88,16 +79,16 @@ watch(
   () => [props.modelValue, props.day?.date] as const,
   ([open, date], [, prevDate]) => {
     if (!open || !props.day) return;
-    if (date !== prevDate) {
-      filters.efforts = [];
-      filters.favoritesOnly = false;
-    }
+    if (date !== prevDate) filters.clear(); // the filter watcher below reloads when this changed anything
     note.value = props.day.note;
     locked.value = props.day.locked;
     loadSuggestions();
   },
   { immediate: true },
 );
+
+// the stale-response guard in loadSuggestions makes the occasional double request harmless
+watch(() => filters.toRequest(), loadSuggestions);
 
 /** Runs a planner call, reports failures and closes the dialog on success. */
 async function run(call: () => Promise<{ error: unknown }>) {
