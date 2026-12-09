@@ -149,6 +149,14 @@ households_smart_planner_moods = "/api/households/smart-planner/moods"
 """`/api/households/smart-planner/moods`"""
 households_smart_planner_overrides = "/api/households/smart-planner/overrides"
 """`/api/households/smart-planner/overrides`"""
+households_smart_planner_plan = "/api/households/smart-planner/plan"
+"""`/api/households/smart-planner/plan`"""
+households_smart_planner_plan_generate = "/api/households/smart-planner/plan/generate"
+"""`/api/households/smart-planner/plan/generate`"""
+households_smart_planner_plan_shuffle = "/api/households/smart-planner/plan/shuffle"
+"""`/api/households/smart-planner/plan/shuffle`"""
+households_smart_planner_recipes_search = "/api/households/smart-planner/recipes/search"
+"""`/api/households/smart-planner/recipes/search`"""
 households_smart_planner_rules = "/api/households/smart-planner/rules"
 """`/api/households/smart-planner/rules`"""
 households_smart_planner_settings = "/api/households/smart-planner/settings"
@@ -540,6 +548,16 @@ def households_smart_planner_moods_item_id(item_id):
 def households_smart_planner_overrides_day(day):
     """`/api/households/smart-planner/overrides/{day}`"""
     return f"{prefix}/households/smart-planner/overrides/{day}"
+
+
+def households_smart_planner_plan_day(day):
+    """`/api/households/smart-planner/plan/{day}`"""
+    return f"{prefix}/households/smart-planner/plan/{day}"
+
+
+def households_smart_planner_plan_day_suggestions(day):
+    """`/api/households/smart-planner/plan/{day}/suggestions`"""
+    return f"{prefix}/households/smart-planner/plan/{day}/suggestions"
 
 
 def households_smart_planner_rules_item_id(item_id):

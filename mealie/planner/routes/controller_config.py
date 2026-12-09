@@ -9,6 +9,7 @@ from mealie.planner import schemas as s
 from mealie.planner.engine.classify import rule_dates
 from mealie.planner.engine.types import EatOutRule
 from mealie.planner.repos import PlannerRepos
+from mealie.planner.services.plan_service import PlanService
 from mealie.planner.services.today import planner_today
 from mealie.routes._base.base_controllers import BaseUserController
 from mealie.routes._base.controller import controller
@@ -24,15 +25,15 @@ def _unprocessable(message: str) -> HTTPException:
     return HTTPException(422, detail=message)
 
 
-def on_config_changed(from_day: date) -> None:
-    """Called after every config write with the earliest date it affects. Replaced by plan recalculation."""
-
-
 @controller(router)
 class PlannerConfigController(BaseUserController):
     @cached_property
     def planner(self) -> PlannerRepos:
         return PlannerRepos(self.session, self.group_id, self.household_id)
+
+    def on_config_changed(self, from_day: date) -> None:
+        """Called after every config write with the earliest date it affects: re-plans the stored plan from there."""
+        PlanService(self.planner, self.repos, self.user).recalculate_from(from_day)
 
     @property
     def _scope(self) -> dict[str, Any]:
@@ -73,7 +74,7 @@ class PlannerConfigController(BaseUserController):
     def put_settings(self, data: s.PlannerHouseholdSettingsCreate):
         current = self.get_settings()
         out = self._update(self.planner.settings, s.PlannerHouseholdSettingsSave, current.id, data)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     # members
@@ -89,7 +90,7 @@ class PlannerConfigController(BaseUserController):
     @router.post("/members", response_model=s.PlannerMemberDetail, status_code=201, dependencies=MANAGE)
     def create_member(self, data: s.PlannerMemberCreate):
         out = self._create(self.planner.members, s.PlannerMemberSave, data)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return self._detail(out, [])
 
     @router.get("/members/{member_id}", response_model=s.PlannerMemberDetail)
@@ -99,13 +100,13 @@ class PlannerConfigController(BaseUserController):
     @router.put("/members/{member_id}", response_model=s.PlannerMemberDetail, dependencies=MANAGE)
     def update_member(self, member_id: UUID4, data: s.PlannerMemberCreate):
         out = self._update(self.planner.members, s.PlannerMemberSave, member_id, data)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return self._detail(out, self.planner.preferences.get_all())
 
     @router.delete("/members/{member_id}", response_model=s.PlannerMemberOut, dependencies=MANAGE)
     def delete_member(self, member_id: UUID4):
         out = self._delete(self.planner.members, member_id)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.put("/members/{member_id}/preferences", response_model=s.PlannerMemberDetail, dependencies=MANAGE)
@@ -120,7 +121,7 @@ class PlannerConfigController(BaseUserController):
         repo.delete_many([p.id for p in repo.get_all() if p.member_id == member_id])
         for p in data:
             repo.create(s.PlannerMemberPreferenceSave(member_id=member_id, **p.model_dump(), **self._scope))
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return self._detail(member, repo.get_all())
 
     # attendance
@@ -138,7 +139,7 @@ class PlannerConfigController(BaseUserController):
         repo = self.planner.pattern
         repo.delete_many([p.id for p in repo.get_all()])
         out = [self._create(repo, s.PlannerAttendancePatternSave, p) for p in data]
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.get("/attendance/exceptions", response_model=list[s.PlannerAttendanceExceptionOut])
@@ -149,7 +150,7 @@ class PlannerConfigController(BaseUserController):
     def create_exception(self, data: s.PlannerAttendanceExceptionCreate):
         self._member(data.member_id)
         out = self._create(self.planner.exceptions, s.PlannerAttendanceExceptionSave, data)
-        on_config_changed(data.date_from)
+        self.on_config_changed(data.date_from)
         return out
 
     @router.put("/attendance/exceptions/{item_id}", response_model=s.PlannerAttendanceExceptionOut)
@@ -157,13 +158,13 @@ class PlannerConfigController(BaseUserController):
         old = self._one(self.planner.exceptions, item_id)
         self._member(data.member_id)
         out = self._update(self.planner.exceptions, s.PlannerAttendanceExceptionSave, item_id, data)
-        on_config_changed(min(old.date_from, data.date_from))
+        self.on_config_changed(min(old.date_from, data.date_from))
         return out
 
     @router.delete("/attendance/exceptions/{item_id}", response_model=s.PlannerAttendanceExceptionOut)
     def delete_exception(self, item_id: UUID4):
         out = self._delete(self.planner.exceptions, item_id)
-        on_config_changed(out.date_from)
+        self.on_config_changed(out.date_from)
         return out
 
     # eat-out rules
@@ -174,19 +175,19 @@ class PlannerConfigController(BaseUserController):
     @router.post("/rules", response_model=s.PlannerEatOutRuleOut, status_code=201)
     def create_rule(self, data: s.PlannerEatOutRuleCreate):
         out = self._create(self.planner.rules, s.PlannerEatOutRuleSave, data)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.put("/rules/{item_id}", response_model=s.PlannerEatOutRuleOut)
     def update_rule(self, item_id: UUID4, data: s.PlannerEatOutRuleCreate):
         out = self._update(self.planner.rules, s.PlannerEatOutRuleSave, item_id, data)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.delete("/rules/{item_id}", response_model=s.PlannerEatOutRuleOut)
     def delete_rule(self, item_id: UUID4):
         out = self._delete(self.planner.rules, item_id)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.get("/rules/{item_id}/preview", response_model=list[date])
@@ -212,7 +213,7 @@ class PlannerConfigController(BaseUserController):
         repo = self.planner.overrides
         repo.delete_many([o.id for o in repo.get_all() if o.date == data.date])  # one override per day
         out = self._create(repo, s.PlannerDayOverrideSave, data)
-        on_config_changed(data.date)
+        self.on_config_changed(data.date)
         return out
 
     @router.delete("/overrides/{day}", response_model=s.PlannerDayOverrideOut)
@@ -221,7 +222,7 @@ class PlannerConfigController(BaseUserController):
         if not match:
             raise not_found("Not found.")
         out = self.planner.overrides.delete(match.id)
-        on_config_changed(day)
+        self.on_config_changed(day)
         return out
 
     # moods
@@ -237,7 +238,7 @@ class PlannerConfigController(BaseUserController):
     def create_mood(self, data: s.PlannerMoodPeriodCreate):
         self._check_mood_tags(data)
         out = self._create(self.planner.moods, s.PlannerMoodPeriodSave, data)
-        on_config_changed(data.date_from)
+        self.on_config_changed(data.date_from)
         return out
 
     @router.put("/moods/{item_id}", response_model=s.PlannerMoodPeriodOut)
@@ -245,13 +246,13 @@ class PlannerConfigController(BaseUserController):
         old = self._one(self.planner.moods, item_id)
         self._check_mood_tags(data)
         out = self._update(self.planner.moods, s.PlannerMoodPeriodSave, item_id, data)
-        on_config_changed(min(old.date_from, data.date_from))
+        self.on_config_changed(min(old.date_from, data.date_from))
         return out
 
     @router.delete("/moods/{item_id}", response_model=s.PlannerMoodPeriodOut)
     def delete_mood(self, item_id: UUID4):
         out = self._delete(self.planner.moods, item_id)
-        on_config_changed(out.date_from)
+        self.on_config_changed(out.date_from)
         return out
 
     # convenience food
@@ -262,24 +263,24 @@ class PlannerConfigController(BaseUserController):
     @router.post("/convenience", response_model=s.PlannerConvenienceItemOut, status_code=201)
     def create_convenience(self, data: s.PlannerConvenienceItemCreate):
         out = self._create(self.planner.convenience, s.PlannerConvenienceItemSave, data)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.put("/convenience/{item_id}", response_model=s.PlannerConvenienceItemOut)
     def update_convenience(self, item_id: UUID4, data: s.PlannerConvenienceItemCreate):
         out = self._update(self.planner.convenience, s.PlannerConvenienceItemSave, item_id, data)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.delete("/convenience/{item_id}", response_model=s.PlannerConvenienceItemOut)
     def delete_convenience(self, item_id: UUID4):
         out = self._delete(self.planner.convenience, item_id)
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out
 
     @router.post("/convenience/{item_id}/adjust", response_model=s.PlannerConvenienceItemOut)
     def adjust_convenience(self, item_id: UUID4, data: s.PlannerConvenienceAdjust):
         item = self._one(self.planner.convenience, item_id)
         out = self.planner.convenience.patch(item_id, {"stock": max(0, item.stock + data.delta)})
-        on_config_changed(planner_today())
+        self.on_config_changed(planner_today())
         return out

@@ -263,6 +263,11 @@ class PlannerPlanDay(SqlAlchemyBase, BaseMixins):
         "GroupMealPlan", foreign_keys=[mealplan_entry_id], backref=orm.backref("planner_plan_days")
     )
 
+    @property
+    def note(self) -> str:
+        """The day's note lives in its Mealie entry's text."""
+        return self.mealplan_entry.text if self.mealplan_entry else ""
+
     @auto_init()
     def __init__(self, **_) -> None:
         pass
