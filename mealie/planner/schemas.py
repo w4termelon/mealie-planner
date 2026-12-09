@@ -1,7 +1,8 @@
 import datetime
 from typing import Literal
 
-from pydantic import UUID4, ConfigDict, Field, field_serializer
+from dateutil.rrule import rrulestr
+from pydantic import UUID4, ConfigDict, Field, field_serializer, model_validator
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
@@ -69,6 +70,11 @@ class PlannerMemberCreate(MealieModel):
     active: bool = True
 
 
+class PlannerPreferenceItem(MealieModel):
+    tag_id: UUID4
+    level: PrefLevel
+
+
 class PlannerMemberSave(PlannerMemberCreate, _HouseholdScope):
     pass
 
@@ -76,6 +82,10 @@ class PlannerMemberSave(PlannerMemberCreate, _HouseholdScope):
 class PlannerMemberOut(PlannerMemberSave, MealieOutModel):
     id: UUID4
     model_config = _FROM_ATTRS
+
+
+class PlannerMemberDetail(PlannerMemberOut):
+    preferences: list[PlannerPreferenceItem] = []
 
 
 # Member preference
@@ -136,6 +146,15 @@ class PlannerEatOutRuleCreate(MealieModel):
     active: bool = True
     label: str = ""
 
+    @model_validator(mode="after")
+    def _valid_rrule(self):
+        # naive dtstart, as the engine uses: rejects UNTIL=...Z, which would fail every preview and plan run
+        try:
+            rrulestr(self.rrule, dtstart=datetime.datetime.combine(self.start_date, datetime.time.min))
+        except Exception as e:
+            raise ValueError(f"invalid rrule: {e}") from e
+        return self
+
 
 class PlannerEatOutRuleSave(PlannerEatOutRuleCreate, _HouseholdScope):
     pass
@@ -188,9 +207,13 @@ class PlannerMoodPeriodOut(PlannerMoodPeriodSave, MealieOutModel):
 class PlannerConvenienceItemCreate(MealieModel):
     name: str
     brand: str = ""
-    feeds: float = 1.0
-    stock: int = 0
-    min_stock: int = 0
+    feeds: float = Field(1.0, gt=0)
+    stock: int = Field(0, ge=0)
+    min_stock: int = Field(0, ge=0)
+
+
+class PlannerConvenienceAdjust(MealieModel):
+    delta: int
 
 
 class PlannerConvenienceItemSave(PlannerConvenienceItemCreate, _HouseholdScope):
