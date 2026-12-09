@@ -1,4 +1,12 @@
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
+  - repo: local
+    hooks:
+      - id: no-claude-attribution
+        name: no Claude author or co-author
+        entry: dev/scripts/check_claude_attribution.sh
+        language: script
+        stages: [commit-msg]
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
