@@ -1,7 +1,7 @@
 import datetime
 from typing import Literal
 
-from pydantic import UUID4, ConfigDict, Field
+from pydantic import UUID4, ConfigDict, Field, field_serializer
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
@@ -173,6 +173,11 @@ class PlannerMoodPeriodCreate(MealieModel):
 class PlannerMoodPeriodSave(PlannerMoodPeriodCreate, _HouseholdScope):
     ai_ranking: list[UUID4] | None = None
 
+    @field_serializer("mood_tag_ids", "ai_ranking")
+    def _ids_as_str(self, ids: list[UUID4] | None) -> list[str] | None:
+        # stored in JSON columns, which can't hold UUID objects
+        return None if ids is None else [str(i) for i in ids]
+
 
 class PlannerMoodPeriodOut(PlannerMoodPeriodSave, MealieOutModel):
     id: UUID4
@@ -210,7 +215,7 @@ class PlanDayCreate(MealieModel):
     consumed: bool = False
     locked: bool = False
     source: PlanSource = "generated"
-    mealplan_entry_id: UUID4 | None = None
+    mealplan_entry_id: int | None = None
     seed: int = 0
     flags: list[str] = []
 

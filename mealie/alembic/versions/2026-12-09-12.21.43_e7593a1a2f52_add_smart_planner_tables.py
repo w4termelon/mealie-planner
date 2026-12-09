@@ -1,8 +1,8 @@
 """add smart planner tables
 
-Revision ID: 6f3bd893e9b4
+Revision ID: e7593a1a2f52
 Revises: a136609cde0f
-Create Date: 2026-12-09 12:07:03.820153
+Create Date: 2026-12-09 12:21:43.277165
 
 """
 
@@ -12,7 +12,7 @@ from alembic import op
 import mealie.db.migration_types
 
 # revision identifiers, used by Alembic.
-revision = "6f3bd893e9b4"
+revision = "e7593a1a2f52"
 down_revision: str | None = "a136609cde0f"
 branch_labels: str | tuple[str, ...] | None = None
 depends_on: str | tuple[str, ...] | None = None
@@ -32,14 +32,8 @@ def upgrade():
         sa.Column("min_stock", sa.Integer(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
     with op.batch_alter_table("planner_convenience_item", schema=None) as batch_op:
@@ -57,14 +51,8 @@ def upgrade():
         sa.Column("note", sa.String(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("household_id", "date", name="planner_day_override_household_date_key"),
     )
@@ -86,14 +74,8 @@ def upgrade():
         sa.Column("label", sa.String(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
     with op.batch_alter_table("planner_eat_out_rule", schema=None) as batch_op:
@@ -113,14 +95,8 @@ def upgrade():
         sa.Column("ai_ranking", sa.JSON(), nullable=True),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
     with op.batch_alter_table("planner_mood_period", schema=None) as batch_op:
@@ -138,10 +114,7 @@ def upgrade():
         sa.Column("batch_friendly", sa.Boolean(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["recipe_id"], ["recipes.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("recipe_id", name="planner_recipe_profile_recipe_id_key"),
@@ -158,10 +131,7 @@ def upgrade():
         sa.Column("dimension", sa.String(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["tag_id"], ["tags.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("tag_id", name="planner_tag_dimension_tag_id_key"),
@@ -181,14 +151,8 @@ def upgrade():
         sa.Column("active", sa.Boolean(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -208,14 +172,8 @@ def upgrade():
         sa.Column("home", sa.Boolean(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["member_id"], ["planner_member.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -237,14 +195,8 @@ def upgrade():
         sa.Column("home", sa.Boolean(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["member_id"], ["planner_member.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("member_id", "weekday", name="planner_attendance_pattern_member_weekday_key"),
@@ -268,14 +220,8 @@ def upgrade():
         sa.Column("shopping_list_id", mealie.db.migration_types.GUID(), nullable=True),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["shopping_list_id"], ["shopping_lists.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("household_id", name="planner_household_settings_household_id_key"),
@@ -295,14 +241,8 @@ def upgrade():
         sa.Column("level", sa.String(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["member_id"], ["planner_member.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["tag_id"], ["tags.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
@@ -330,29 +270,28 @@ def upgrade():
         sa.Column("consumed", sa.Boolean(), nullable=False),
         sa.Column("locked", sa.Boolean(), nullable=False),
         sa.Column("source", sa.String(), nullable=False),
-        sa.Column("mealplan_entry_id", mealie.db.migration_types.GUID(), nullable=True),
+        sa.Column("mealplan_entry_id", sa.Integer(), nullable=True),
         sa.Column("seed", sa.Integer(), nullable=False),
         sa.Column("flags", sa.JSON(), nullable=False),
         sa.Column("created_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.Column("update_at", mealie.db.migration_types.NaiveDateTime(), nullable=True),
         sa.ForeignKeyConstraint(["convenience_item_id"], ["planner_convenience_item.id"], ondelete="SET NULL"),
-        sa.ForeignKeyConstraint(
-            ["group_id"],
-            ["groups.id"],
-        ),
-        sa.ForeignKeyConstraint(
-            ["household_id"],
-            ["households.id"],
-        ),
+        sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["household_id"], ["households.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["mealplan_entry_id"], ["group_meal_plans.id"], ondelete="SET NULL"),
         sa.ForeignKeyConstraint(["recipe_id"], ["recipes.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("household_id", "date", name="planner_plan_day_household_date_key"),
     )
     with op.batch_alter_table("planner_plan_day", schema=None) as batch_op:
+        batch_op.create_index(
+            batch_op.f("ix_planner_plan_day_convenience_item_id"), ["convenience_item_id"], unique=False
+        )
         batch_op.create_index(batch_op.f("ix_planner_plan_day_created_at"), ["created_at"], unique=False)
         batch_op.create_index(batch_op.f("ix_planner_plan_day_group_id"), ["group_id"], unique=False)
         batch_op.create_index(batch_op.f("ix_planner_plan_day_household_id"), ["household_id"], unique=False)
+        batch_op.create_index(batch_op.f("ix_planner_plan_day_mealplan_entry_id"), ["mealplan_entry_id"], unique=False)
+        batch_op.create_index(batch_op.f("ix_planner_plan_day_recipe_id"), ["recipe_id"], unique=False)
 
     # ### end Alembic commands ###
 
@@ -360,9 +299,12 @@ def upgrade():
 def downgrade():
     # ### commands auto generated by Alembic - please adjust! ###
     with op.batch_alter_table("planner_plan_day", schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f("ix_planner_plan_day_recipe_id"))
+        batch_op.drop_index(batch_op.f("ix_planner_plan_day_mealplan_entry_id"))
         batch_op.drop_index(batch_op.f("ix_planner_plan_day_household_id"))
         batch_op.drop_index(batch_op.f("ix_planner_plan_day_group_id"))
         batch_op.drop_index(batch_op.f("ix_planner_plan_day_created_at"))
+        batch_op.drop_index(batch_op.f("ix_planner_plan_day_convenience_item_id"))
 
     op.drop_table("planner_plan_day")
     with op.batch_alter_table("planner_member_preference", schema=None) as batch_op:

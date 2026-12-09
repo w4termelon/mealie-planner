@@ -10,6 +10,21 @@ from mealie.db.models._model_base import BaseMixins, SqlAlchemyBase
 from mealie.db.models._model_utils.auto_init import auto_init
 from mealie.db.models._model_utils.guid import GUID
 
+__all__ = [
+    "PlannerTagDimension",
+    "PlannerRecipeProfile",
+    "PlannerMember",
+    "PlannerMemberPreference",
+    "PlannerAttendancePattern",
+    "PlannerAttendanceException",
+    "PlannerEatOutRule",
+    "PlannerDayOverride",
+    "PlannerMoodPeriod",
+    "PlannerConvenienceItem",
+    "PlannerPlanDay",
+    "PlannerHouseholdSettings",
+]
+
 if TYPE_CHECKING:
     from mealie.db.models.household.mealplan import GroupMealPlan
     from mealie.db.models.recipe import RecipeModel
@@ -23,11 +38,11 @@ def _default_effort_by_weekday() -> dict[str, list[str]]:
 
 
 def _group_fk() -> Mapped[GUID]:
-    return mapped_column(GUID, ForeignKey("groups.id"), nullable=False, index=True)
+    return mapped_column(GUID, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
 def _household_fk() -> Mapped[GUID]:
-    return mapped_column(GUID, ForeignKey("households.id"), nullable=False, index=True)
+    return mapped_column(GUID, ForeignKey("households.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
 class PlannerTagDimension(SqlAlchemyBase, BaseMixins):
@@ -221,19 +236,21 @@ class PlannerPlanDay(SqlAlchemyBase, BaseMixins):
     household_id: Mapped[GUID] = _household_fk()
     date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     kind: Mapped[str] = mapped_column(String, nullable=False)
-    recipe_id: Mapped[GUID | None] = mapped_column(GUID, ForeignKey("recipes.id", ondelete="SET NULL"), nullable=True)
+    recipe_id: Mapped[GUID | None] = mapped_column(
+        GUID, ForeignKey("recipes.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     cooked_on: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
     portions: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     recipe_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
     convenience_item_id: Mapped[GUID | None] = mapped_column(
-        GUID, ForeignKey("planner_convenience_item.id", ondelete="SET NULL"), nullable=True
+        GUID, ForeignKey("planner_convenience_item.id", ondelete="SET NULL"), nullable=True, index=True
     )
     convenience_units: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     consumed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     source: Mapped[str] = mapped_column(String, nullable=False, default="generated")
-    mealplan_entry_id: Mapped[GUID | None] = mapped_column(
-        GUID, ForeignKey("group_meal_plans.id", ondelete="SET NULL"), nullable=True
+    mealplan_entry_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("group_meal_plans.id", ondelete="SET NULL"), nullable=True, index=True
     )
     seed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     flags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
