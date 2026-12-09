@@ -692,5 +692,22 @@ def test_newest_mood_period_wins_on_overlap(api_client: TestClient, user: TestUs
     assert suggested[0]["id"] == str(newest.id)
 
 
+def test_entry_titles_follow_the_users_language(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    rule = {"kind": "takeout", "rrule": "FREQ=WEEKLY;BYDAY=FR", "startDate": "2026-12-01", "label": "Pizza"}
+    api_client.post(f"{HH}/rules", json=rule, headers=user.token)
+    german = user.token | {"Accept-Language": "de-DE"}
+
+    cook = api_client.post(f"{PLAN}/generate", json=WEEK, headers=german).json()[0]
+    assert _meal_on(api_client, user, "2026-12-08")["title"] == f"Reste: {cook['recipe']['name']}"
+    assert _meal_on(api_client, user, "2026-12-11")["title"] == "Essen bestellen: Pizza"
+
+    # titles written in German are still the planner's own when an English user re-plans
+    assert _generate(api_client, user).status_code == 200
+    plan = _plan(api_client, user)
+    assert not any(d["locked"] for d in plan.values())
+    assert _meal_on(api_client, user, "2026-12-11")["title"] == "Takeout: Pizza"
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)

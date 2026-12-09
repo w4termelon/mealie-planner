@@ -39,7 +39,7 @@ class PlannerConfigController(BaseUserController):
 
         The write is already saved, so a failed recalculation is logged and never fails the request (Ruling 13).
         """
-        PlanService(self.planner, self.repos, self.user).recalculate_quietly(from_day)
+        PlanService(self.planner, self.repos, self.user, self.locale_config.key).recalculate_quietly(from_day)
 
     @property
     def _scope(self) -> dict[str, Any]:
