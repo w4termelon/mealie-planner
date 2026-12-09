@@ -679,5 +679,18 @@ def test_generate_ending_mid_batch_replans_its_leftovers(api_client: TestClient,
     assert _meal_on(api_client, user, "2026-12-09")["title"] == f"Leftovers: {cook['recipe']['name']}"
 
 
+def test_newest_mood_period_wins_on_overlap(api_client: TestClient, user: TestUser):
+    _member(api_client, user)
+    old_tag, new_tag = _tag(user), _tag(user)
+    _recipe(user, [old_tag], name="a " + random_string())
+    newest = _recipe(user, [new_tag], name="b " + random_string())
+    for tag in (old_tag, new_tag):
+        body = {"dateFrom": "2026-12-07", "dateTo": "2026-12-13", "moodTagIds": [str(tag.id)]}
+        assert api_client.post(f"{HH}/moods", json=body, headers=user.token).status_code == 201
+
+    suggested = api_client.get(f"{PLAN}/2026-12-08/suggestions", headers=user.token).json()
+    assert suggested[0]["id"] == str(newest.id)
+
+
 def _meal_on_range(api_client: TestClient, user: TestUser, day: str, week: dict) -> dict:
     return next(e for e in _meals(api_client, user, week["from"], week["to"]) if e["date"] == day)
