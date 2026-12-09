@@ -162,6 +162,32 @@ def test_locked_days_survive_and_locked_cook_rescales():
     assert days[day(10)].recipe_id not in {days[d].recipe_id for d in (MON, day(9))}
 
 
+def test_locked_eat_out_is_skipped_by_leftovers():
+    locked = PlanDay(day(8), "eat_out", 1.0, locked=True)
+    days = by_date(plan_input(MON, day(9), recipes=many(10), locked={day(8): locked}))
+    assert days[MON].kind == "cook"
+    assert days[day(9)].kind == "leftovers" and days[day(9)].cooked_on == MON
+
+
+def test_locked_convenience_day_ends_the_span():
+    locked = PlanDay(day(8), "convenience", 1.0, locked=True)
+    days = by_date(plan_input(MON, day(9), recipes=many(10), locked={day(8): locked}))
+    assert days[day(9)].kind == "cook"
+
+
+def test_locked_cook_day_counts_in_variety_history():
+    only = recipe(name="Only")
+    locked = PlanDay(day(10), "cook", 1.0, only.id, recipe_scale=1.0, locked=True)
+    inp = plan_input(MON, day(10), recipes=(only,), locked={day(10): locked}, settings=EngineSettings(max_batch_days=1))
+    assert kinds(inp)[0] == "no_match"
+
+
+def test_scale_rounds_half_up():
+    # 2.5 portions / 4 servings = 0.625 -> 0.75 (banker's rounding would give 0.5)
+    inp = plan_input(MON, MON, members=(member(1.0), member(1.5)), recipes=many(1, servings=4))
+    assert generate(inp)[0].recipe_scale == 0.75
+
+
 def test_locked_cook_with_unknown_recipe_is_planned_normally():
     ghost = PlanDay(MON, "cook", 1.0, uuid4(), recipe_scale=1.0, locked=True)
     inp = plan_input(MON, MON, recipes=many(3), locked={MON: ghost})
