@@ -4,12 +4,16 @@ The Smart Planner is a fork of Mealie that plans your dinners 1â€“12 weeks or 1â
 
 The fork is published as a Docker image: `ghcr.io/w4termelon/mealie-planner:latest`.
 
-## Install on Unraid
+## Install
 
-1. In Community Applications, install the **Mealie** template.
-2. Set **Repository** to `ghcr.io/w4termelon/mealie-planner:latest`.
-3. Keep the defaults: port `9000` and the `/app/data` volume.
-4. Apply. SQLite is the default database; PostgreSQL works as in upstream Mealie.
+The image is a plain Docker image and takes the same settings as Mealie's own image: port `9000` and a data volume at `/app/data`. SQLite is the default database; PostgreSQL works as in upstream Mealie.
+
+```bash
+docker pull ghcr.io/w4termelon/mealie-planner:latest
+docker run -d --name mealie-planner -p 9000:9000 -v mealie-data:/app/data ghcr.io/w4termelon/mealie-planner:latest
+```
+
+With Docker Compose or a NAS app template made for Mealie, only swap the image name for `ghcr.io/w4termelon/mealie-planner:latest`.
 
 ## Switch an existing Mealie install
 
