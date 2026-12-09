@@ -22,6 +22,7 @@
               v-model.number="row.keepsDays"
               type="number"
               min="0"
+              :error="!validDays(row.keepsDays)"
               density="compact"
               hide-details
               @update:model-value="row.dirty = true"
@@ -36,7 +37,7 @@
         </tr>
       </tbody>
     </v-table>
-    <v-btn class="mt-4" color="primary" data-test="profiles-save" @click="save">
+    <v-btn class="mt-4" color="primary" data-test="profiles-save" :disabled="rows.some(r => r.dirty && !validDays(r.keepsDays))" @click="save">
       {{ $t("smart-planner.save") }}
     </v-btn>
   </div>
@@ -87,6 +88,8 @@ watchEffect(() => {
     };
   });
 });
+
+const validDays = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0;
 
 function save() {
   emit("save", rows.value.filter(r => r.dirty).map(r => ({

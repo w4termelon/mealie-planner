@@ -12,7 +12,7 @@
           <v-select v-model="form.kind" :items="kindItems" :label="$t('smart-planner.rules.kind')" hide-details style="max-width: 200px" />
           <v-text-field v-model="form.label" :label="$t('smart-planner.rules.label')" hide-details style="max-width: 280px" />
         </div>
-        <SmartPlannerRuleEditor v-model:rrule="form.rrule" v-model:start-date="form.startDate" :start-date="form.startDate" />
+        <SmartPlannerRuleEditor v-model:rrule="form.rrule" v-model:start-date="form.startDate" />
         <div class="d-flex flex-wrap ga-3">
           <v-text-field v-model="form.startDate" type="date" :label="$t('smart-planner.rules.start-date')" hide-details style="max-width: 200px" />
           <v-text-field v-model="form.endDate" type="date" :label="$t('smart-planner.rules.end-date')" hide-details style="max-width: 200px" />

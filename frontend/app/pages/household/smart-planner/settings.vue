@@ -36,6 +36,14 @@
               hide-details
               style="max-width: 200px"
             />
+            <v-select
+              v-model="settings.shoppingListId"
+              :items="shoppingListItems"
+              :label="$t('smart-planner.settings.shopping-list')"
+              hide-details
+              style="max-width: 260px"
+              data-test="shopping-list-select"
+            />
             <v-switch v-model="settings.aiMoodEnabled" :label="$t('smart-planner.settings.ai-mood')" hide-details />
           </div>
           <div class="text-subtitle-2">
@@ -166,6 +174,7 @@ const users = ref<{ id: string; name: string }[]>([]);
 const allTags = ref<{ id: string; name: string }[]>([]);
 const dimensionByTag = ref<Record<string, Dimension | null>>({});
 const recipes = ref<{ id: string; name: string; recipeServings?: number | null }[]>([]);
+const shoppingLists = ref<{ id: string; name: string }[]>([]);
 const profiles = ref<PlannerRecipeProfileOut[]>([]);
 
 const settingsError = ref("");
@@ -180,6 +189,10 @@ const weekdayLabels = computed(() =>
 const effortItems = computed(() =>
   (["fast", "normal", "elaborate"] as const).map(value => ({ value, title: i18n.t(`smart-planner.filters.effort-${value}`) })),
 );
+const shoppingListItems = computed(() => [
+  { value: null, title: i18n.t("smart-planner.settings.first-list") },
+  ...shoppingLists.value.map(l => ({ value: l.id, title: l.name })),
+]);
 const dimensionItems = computed(() => [
   { value: null, title: i18n.t("smart-planner.settings.dimension-none") },
   ...DIMENSIONS.map(value => ({ value, title: i18n.t(`smart-planner.filters.${value}`) })),
@@ -194,14 +207,16 @@ const tagGroups = computed(() =>
 );
 
 async function loadHousehold() {
-  const [s, m, u, t, d] = await Promise.all([
+  const [s, m, u, t, d, sl] = await Promise.all([
     api.smartPlanner.getSettings(),
     api.smartPlanner.getMembers(),
     api.households.fetchMembers(),
     api.tags.getAll(1, -1),
     api.smartPlanner.getTagDimensions(),
+    api.shopping.lists.getAll(1, -1, { orderBy: "name", orderDirection: "asc" }),
   ]);
   settings.value = s.data;
+  shoppingLists.value = (sl.data?.items ?? []).map(l => ({ id: l.id, name: l.name ?? "" }));
   members.value = m.data ?? [];
   users.value = (u.data?.items ?? []).map(x => ({ id: x.id, name: x.fullName || x.username }));
   allTags.value = (t.data?.items ?? []).map(x => ({ id: x.id, name: x.name }));

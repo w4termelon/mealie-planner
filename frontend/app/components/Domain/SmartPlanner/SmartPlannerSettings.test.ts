@@ -16,6 +16,7 @@ vi.mock("~/composables/api", () => ({
       getRecipeProfiles: async () => ({ data: [] }),
     },
     households: { fetchMembers: async () => ({ data: { items: [] } }) },
+    shopping: { lists: { getAll: async () => ({ data: { items: [{ id: "l1", name: "Groceries" }] } }) } },
     tags: { getAll: async () => ({ data: { items: [] } }) },
     recipes: { getAll: async () => ({ data: { items: [] } }) },
   }),
