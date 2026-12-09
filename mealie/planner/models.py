@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import datetime
-from typing import TYPE_CHECKING
+import json
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import JSON, Boolean, Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint, event, orm
+from sqlalchemy import Boolean, Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint, event, orm
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 from mealie.db.models._model_base import BaseMixins, SqlAlchemyBase
 from mealie.db.models._model_utils.auto_init import auto_init
@@ -31,6 +33,33 @@ if TYPE_CHECKING:
 
 # Every table keys on a GUID `id` (the SqlAlchemyBase convention); the natural keys of the spec
 # (tag_id, recipe_id, household_id, ...) are enforced as unique constraints instead.
+
+
+class JsonText(TypeDecorator):
+    """JSON stored as TEXT: Mealie's backup exporter assumes any list/dict value in a dumped row holds dicts."""
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value: Any, dialect) -> str | None:
+        return None if value is None else json.dumps(value)
+
+    def process_result_value(self, value: str | None, dialect) -> Any:
+        return None if value is None else json.loads(value)
+
+
+class PlannerDate(TypeDecorator):
+    """Date stored as an ISO string: the backup exporter only re-parses date columns it knows by name
+    (`date`, `end_date`, ...), so `date_from`, `date_to`, `start_date` and `cooked_on` would restore as strings."""
+
+    impl = String(10)
+    cache_ok = True
+
+    def process_bind_param(self, value: Any, dialect) -> str | None:
+        return value.isoformat() if isinstance(value, datetime.date) else value
+
+    def process_result_value(self, value: str | None, dialect) -> datetime.date | None:
+        return None if value is None else datetime.date.fromisoformat(value)
 
 
 def _default_effort_by_weekday() -> dict[str, list[str]]:
@@ -150,8 +179,8 @@ class PlannerAttendanceException(SqlAlchemyBase, BaseMixins):
     member_id: Mapped[GUID] = mapped_column(
         GUID, ForeignKey("planner_member.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    date_from: Mapped[datetime.date] = mapped_column(Date, nullable=False)
-    date_to: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    date_from: Mapped[datetime.date] = mapped_column(PlannerDate, nullable=False)
+    date_to: Mapped[datetime.date] = mapped_column(PlannerDate, nullable=False)
     home: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     @auto_init()
@@ -167,7 +196,7 @@ class PlannerEatOutRule(SqlAlchemyBase, BaseMixins):
     household_id: Mapped[GUID] = _household_fk()
     kind: Mapped[str] = mapped_column(String, nullable=False)
     rrule: Mapped[str] = mapped_column(String, nullable=False)
-    start_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    start_date: Mapped[datetime.date] = mapped_column(PlannerDate, nullable=False)
     end_date: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     label: Mapped[str] = mapped_column(String, nullable=False, default="")
@@ -199,11 +228,11 @@ class PlannerMoodPeriod(SqlAlchemyBase, BaseMixins):
     id: Mapped[GUID] = mapped_column(GUID, primary_key=True, default=GUID.generate)
     group_id: Mapped[GUID] = _group_fk()
     household_id: Mapped[GUID] = _household_fk()
-    date_from: Mapped[datetime.date] = mapped_column(Date, nullable=False)
-    date_to: Mapped[datetime.date] = mapped_column(Date, nullable=False)
-    mood_tag_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    date_from: Mapped[datetime.date] = mapped_column(PlannerDate, nullable=False)
+    date_to: Mapped[datetime.date] = mapped_column(PlannerDate, nullable=False)
+    mood_tag_ids: Mapped[list[str]] = mapped_column(JsonText, nullable=False, default=list)
     ai_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
-    ai_ranking: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    ai_ranking: Mapped[list[str] | None] = mapped_column(JsonText, nullable=True)
 
     @auto_init()
     def __init__(self, **_) -> None:
@@ -239,7 +268,7 @@ class PlannerPlanDay(SqlAlchemyBase, BaseMixins):
     recipe_id: Mapped[GUID | None] = mapped_column(
         GUID, ForeignKey("recipes.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    cooked_on: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
+    cooked_on: Mapped[datetime.date | None] = mapped_column(PlannerDate, nullable=True)
     portions: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     recipe_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
     convenience_item_id: Mapped[GUID | None] = mapped_column(
@@ -253,7 +282,7 @@ class PlannerPlanDay(SqlAlchemyBase, BaseMixins):
         Integer, ForeignKey("group_meal_plans.id", ondelete="SET NULL"), nullable=True, index=True
     )
     seed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    flags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    flags: Mapped[list[str]] = mapped_column(JsonText, nullable=False, default=list)
 
     # SQLite does not enforce ON DELETE, so the backrefs make the ORM null the column when the parent is deleted
     recipe: Mapped[RecipeModel | None] = orm.relationship(
@@ -284,7 +313,7 @@ class PlannerHouseholdSettings(SqlAlchemyBase, BaseMixins):
     variety_window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=14)
     max_batch_days: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     effort_by_weekday: Mapped[dict[str, list[str]]] = mapped_column(
-        JSON, nullable=False, default=_default_effort_by_weekday
+        JsonText, nullable=False, default=_default_effort_by_weekday
     )
     ai_mood_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     shopping_list_id: Mapped[GUID | None] = mapped_column(
