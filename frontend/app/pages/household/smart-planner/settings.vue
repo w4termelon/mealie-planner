@@ -74,7 +74,7 @@
       </v-card>
     </section>
 
-    <section v-if="canManage" class="mb-8" data-test="section-members">
+    <section v-if="canManage" id="members" class="mb-8" data-test="section-members">
       <h2 class="text-h6 mb-2">
         {{ $t("smart-planner.settings.members") }}
       </h2>

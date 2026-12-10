@@ -5,8 +5,18 @@
       {{ $t("smart-planner.attendance.title") }}
     </h1>
 
-    <v-alert v-if="!members.length" type="info" variant="tonal" class="mb-4">
-      {{ $t("smart-planner.attendance.no-members") }}
+    <v-alert v-if="!members.length" type="info" variant="tonal" class="mb-4" data-test="no-members">
+      <template v-if="canManage">
+        {{ $t("smart-planner.attendance.no-members") }}
+        <div class="mt-3">
+          <v-btn color="primary" variant="flat" to="/household/smart-planner/settings#members">
+            {{ $t("smart-planner.attendance.add-members") }}
+          </v-btn>
+        </div>
+      </template>
+      <template v-else>
+        {{ $t("smart-planner.attendance.no-members-ask-manager") }}
+      </template>
     </v-alert>
     <SmartPlannerAttendanceGrid v-else :members="members" :pattern="pattern" @save="savePattern" />
 
@@ -62,7 +72,10 @@ definePageMeta({ middleware: ["auth"] });
 
 const api = useUserApi();
 const i18n = useI18n();
+const auth = useMealieAuth();
 useSeoMeta({ title: i18n.t("smart-planner.attendance.title") });
+
+const canManage = computed(() => !!auth.user.value?.canManageHousehold);
 
 const members = ref<PlannerMemberDetail[]>([]);
 const pattern = ref<PlannerAttendancePatternOut[]>([]);
