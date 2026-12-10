@@ -25,9 +25,18 @@ def fixed_today(monkeypatch):
     monkeypatch.setattr(plan_service, "planner_today", lambda: date(2026, 12, 1))
 
 
+def _accounts_off(api_client: TestClient, user: TestUser) -> None:
+    """Switches off the members the planner adds for the household's accounts, so a test sets up its own."""
+    for m in api_client.get(f"{HH}/members", headers=user.token).json():
+        if m["userId"] and m["active"]:
+            resp = api_client.put(f"{HH}/members/{m['id']}", json=m | {"active": False}, headers=user.token)
+            assert resp.status_code == 200
+
+
 @pytest.fixture
-def user(unique_user_fn_scoped: TestUser) -> TestUser:
+def user(api_client: TestClient, unique_user_fn_scoped: TestUser) -> TestUser:
     """A fresh group and household per test: plans, members and recipes don't leak between tests."""
+    _accounts_off(api_client, unique_user_fn_scoped)
     return unique_user_fn_scoped
 
 
@@ -325,7 +334,9 @@ def test_search_combines_filters(api_client: TestClient, user: TestUser):
     assert search(f"cuisine={asian.id}&cuisine={german.id}&flavor={spicy.id}") == [str(r1.id)]
     assert search(f"cuisine={asian.id}") == [str(r1.id), str(r3.id)]
 
-    _member(api_client, user, userId=str(user.user_id))
+    own = next(m for m in api_client.get(f"{HH}/members", headers=user.token).json() if m["userId"])
+    resp = api_client.put(f"{HH}/members/{own['id']}", json=own | {"active": True}, headers=user.token)
+    assert resp.status_code == 200
     url = api_routes.users_id_favorites_slug(user.user_id, r2.slug)
     assert api_client.post(url, headers=user.token).status_code == 200
     assert search("favoritesOnly=true") == [str(r2.id)]
@@ -356,13 +367,16 @@ def test_loader_tolerates_dangling_references(api_client: TestClient, user: Test
 
 
 def test_plan_isolated_between_households(api_client: TestClient, unique_user: TestUser, h2_user: TestUser):
+    _accounts_off(api_client, unique_user)
     _setup(api_client, unique_user)
     assert _generate(api_client, unique_user).status_code == 200
 
     assert _plan(api_client, h2_user) == {}
     assert _meals(api_client, h2_user) == []
     assert api_client.patch(f"{PLAN}/2026-12-07", json={"locked": True}, headers=h2_user.token).status_code == 404
-    assert _generate(api_client, h2_user).status_code == 422  # h2 has no planner members of its own
+    mine = _plan(api_client, unique_user)
+    assert _generate(api_client, h2_user).status_code == 200  # h2's account is a member of its own household
+    assert _plan(api_client, unique_user) == mine
 
 
 def test_recalculation_never_plans_unstored_days(api_client: TestClient, user: TestUser):
@@ -459,6 +473,7 @@ def test_entry_in_another_household_is_left_alone(
     api_client: TestClient, unique_user: TestUser, h2_user: TestUser, session: Session
 ):
     week = {"from": "2026-12-14", "to": "2026-12-20"}
+    _accounts_off(api_client, unique_user)
     _setup(api_client, unique_user)
     assert _generate(api_client, unique_user, **week).status_code == 200
     entry = _meal_on_range(api_client, unique_user, "2026-12-15", week)

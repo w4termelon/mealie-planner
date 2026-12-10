@@ -21,6 +21,7 @@ class PlannerPlanController(BaseUserController):
     @cached_property
     def service(self) -> PlanService:
         prepos = PlannerRepos(self.session, self.group_id, self.household_id)
+        prepos.add_household_members()
         return PlanService(prepos, self.repos, self.user, self.locale_config.key)
 
     @router.get("/plan", response_model=list[PlanDayOut])
