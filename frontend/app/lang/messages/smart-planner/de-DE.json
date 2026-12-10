@@ -115,7 +115,9 @@
   },
   "attendance": {
     "title": "Anwesenheit",
-    "no-members": "Lege zuerst Haushaltsmitglieder in den Einstellungen an.",
+    "no-members": "Der Planer hat noch keine Mitglieder. Lege unter Einstellungen → Mitglieder die Personen an, für die gekocht wird. Die Haushaltseinstellungen allein reichen nicht.",
+    "no-members-ask-manager": "Der Planer hat noch keine Mitglieder. Bitte jemanden, der den Haushalt verwaltet, sie unter Einstellungen → Mitglieder anzulegen.",
+    "add-members": "Mitglieder anlegen",
     "exceptions": "Ausnahmen",
     "member": "Mitglied",
     "date-from": "Von",

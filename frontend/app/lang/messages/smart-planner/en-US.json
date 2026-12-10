@@ -115,7 +115,9 @@
   },
   "attendance": {
     "title": "Attendance",
-    "no-members": "Add household members in the settings first.",
+    "no-members": "The planner has no members yet. Add the people you cook for under Settings → Members. The household settings alone are not enough.",
+    "no-members-ask-manager": "The planner has no members yet. Ask someone who manages the household to add them under Settings → Members.",
+    "add-members": "Add members",
     "exceptions": "Exceptions",
     "member": "Member",
     "date-from": "From",
