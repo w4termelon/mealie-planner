@@ -23,3 +23,17 @@ export function buildRrule({ preset, weekday = "MO", interval = 1, nth = 1 }: Rr
       return "FREQ=DAILY;COUNT=1";
   }
 }
+
+/** The preset that builds `rrule`, or null when no preset does (a rule made outside this form). */
+export function parseRrule(rrule: string): RruleInput | null {
+  const day = `(${WEEKDAY_CODES.join("|")})`;
+  let m: RegExpMatchArray | null;
+  if (rrule === "FREQ=DAILY;COUNT=1") return { preset: "once" };
+  if ((m = rrule.match(new RegExp(`^FREQ=WEEKLY;BYDAY=${day}$`)))) return { preset: "weekly", weekday: m[1] as WeekdayCode };
+  if ((m = rrule.match(new RegExp(`^FREQ=WEEKLY;INTERVAL=(\\d+);BYDAY=${day}$`))))
+    return { preset: "everyNWeeks", interval: Number(m[1]), weekday: m[2] as WeekdayCode };
+  if ((m = rrule.match(new RegExp(`^FREQ=MONTHLY;BYDAY=([1-4])${day}$`))))
+    return { preset: "monthlyNth", nth: Number(m[1]), weekday: m[2] as WeekdayCode };
+  if ((m = rrule.match(new RegExp(`^FREQ=MONTHLY;BYDAY=-1${day}$`)))) return { preset: "monthlyLast", weekday: m[1] as WeekdayCode };
+  return null;
+}

@@ -44,18 +44,20 @@
 </template>
 
 <script setup lang="ts">
-import { buildRrule, WEEKDAY_CODES } from "./rrule";
+import { buildRrule, parseRrule, WEEKDAY_CODES } from "./rrule";
 import type { RrulePreset, WeekdayCode } from "./rrule";
 
-const props = defineProps<{ startDate?: string }>();
+// `rrule` is read once, when the editor mounts: re-mount it (with a new key) to load another rule
+const props = defineProps<{ rrule?: string; startDate?: string }>();
 const emit = defineEmits<{ "update:rrule": [rrule: string]; "update:startDate": [date: string] }>();
 
 const { t, locale } = useI18n();
 
-const preset = ref<RrulePreset>("weekly");
-const weekday = ref<WeekdayCode>("FR");
-const interval = ref(2);
-const nth = ref(1);
+const initial = props.rrule ? parseRrule(props.rrule) : null;
+const preset = ref<RrulePreset>(initial?.preset ?? "weekly");
+const weekday = ref<WeekdayCode>(initial?.weekday ?? "FR");
+const interval = ref(initial?.interval ?? 2);
+const nth = ref(initial?.nth ?? 1);
 const onceDate = ref(props.startDate ?? "");
 
 const presetItems = computed(() =>
@@ -74,7 +76,8 @@ const weekdayItems = computed(() =>
 watch(
   [preset, weekday, interval, nth],
   () => emit("update:rrule", buildRrule({ preset: preset.value, weekday: weekday.value, interval: interval.value, nth: nth.value })),
-  { immediate: true },
+  // a rule no preset builds keeps its rrule until a preset is picked
+  { immediate: !props.rrule || !!initial },
 );
 watch(() => props.startDate, (d) => {
   if (d && d !== onceDate.value) onceDate.value = d;

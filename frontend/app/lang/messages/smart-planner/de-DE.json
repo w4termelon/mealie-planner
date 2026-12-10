@@ -88,6 +88,7 @@
   "rules": {
     "title": "Auswärts-Regeln",
     "add": "Regel hinzufügen",
+    "edit-title": "Regel bearbeiten",
     "kind": "Art",
     "label": "Bezeichnung",
     "preset": "Wiederholung",
