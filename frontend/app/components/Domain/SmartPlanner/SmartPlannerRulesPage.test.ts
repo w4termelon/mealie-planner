@@ -43,6 +43,8 @@ describe("smart planner rules page", () => {
   it("edits an existing rule in the form and saves it under its id", async () => {
     const w = mountPage();
     await flushPromises();
+    expect(w.text()).toContain("Last Wednesday of the month");
+    expect(w.text()).not.toContain("FREQ=");
     await w.find("[data-test=edit-r1]").trigger("click");
     expect(w.find("[data-test=rule-form]").text()).toContain(enUS.rules["edit-title"]);
 

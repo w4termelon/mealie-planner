@@ -112,6 +112,17 @@
       "monthlyNth": "N-ter Wochentag im Monat",
       "monthlyLast": "Letzter Wochentag im Monat",
       "once": "Einmaliges Datum"
+    },
+    "describe": {
+      "weekly": "Jeden {weekday}",
+      "everyNWeeks": "Alle {n} Wochen am {weekday}",
+      "monthlyNth": "{nth} {weekday} im Monat",
+      "monthlyLast": "Letzter {weekday} im Monat",
+      "once": "Einmalig",
+      "nth-1": "Erster",
+      "nth-2": "Zweiter",
+      "nth-3": "Dritter",
+      "nth-4": "Vierter"
     }
   },
   "attendance": {

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { buildRrule, parseRrule } from "./rrule";
+import { beforeAll, describe, expect, it } from "vitest";
+import { buildRrule, describeRrule, parseRrule } from "./rrule";
+import { i18n } from "~/tests/setup";
+import enUS from "~/lang/messages/smart-planner/en-US.json";
 
 describe("buildRrule", () => {
   it.each([
@@ -24,4 +26,20 @@ describe("parseRrule", () => {
     "returns null for %s, which no preset builds",
     rrule => expect(parseRrule(rrule)).toBeNull(),
   );
+});
+
+describe("describeRrule", () => {
+  beforeAll(() => {
+    i18n.global.mergeLocaleMessage("en-US", { "smart-planner": enUS });
+  });
+  const t = (key: string, params?: Record<string, unknown>) => i18n.global.t(key, params ?? {});
+
+  it.each([
+    ["FREQ=WEEKLY;BYDAY=FR", "Every Friday"],
+    ["FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "Every 2 weeks on Monday"],
+    ["FREQ=MONTHLY;BYDAY=2WE", "Second Wednesday of the month"],
+    ["FREQ=MONTHLY;BYDAY=-1WE", "Last Wednesday of the month"],
+    ["FREQ=DAILY;COUNT=1", "Once"],
+    ["FREQ=YEARLY;BYMONTH=1", "FREQ=YEARLY;BYMONTH=1"],
+  ])("describes %s", (rrule, text) => expect(describeRrule(rrule, t, "en-US")).toBe(text));
 });

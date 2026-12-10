@@ -45,7 +45,7 @@
             {{ rule.label || $t(`smart-planner.rules.kinds.${rule.kind}`) }}
           </div>
           <div class="text-caption">
-            {{ $t(`smart-planner.rules.kinds.${rule.kind}`) }} · {{ rule.rrule }} · {{ rule.startDate }}<template v-if="rule.endDate">
+            {{ $t(`smart-planner.rules.kinds.${rule.kind}`) }} · {{ describeRrule(rule.rrule, $t, locale) }} · {{ rule.startDate }}<template v-if="rule.endDate">
               – {{ rule.endDate }}
             </template>
           </div>
@@ -76,6 +76,7 @@ import SmartPlannerRuleEditor from "~/components/Domain/SmartPlanner/SmartPlanne
 import SmartPlannerSubNav from "~/components/Domain/SmartPlanner/SmartPlannerSubNav.vue";
 import { dayLabel, localDate } from "~/components/Domain/SmartPlanner/date-utils";
 import { apiErrorMessage } from "~/components/Domain/SmartPlanner/errors";
+import { describeRrule } from "~/components/Domain/SmartPlanner/rrule";
 import { useUserApi } from "~/composables/api";
 import { alert } from "~/composables/use-toast";
 import type { PlannerEatOutRuleCreate, PlannerEatOutRuleOut } from "~/lib/api/types/smart-planner";

@@ -112,6 +112,17 @@
       "monthlyNth": "Nth weekday of the month",
       "monthlyLast": "Last weekday of the month",
       "once": "One-off date"
+    },
+    "describe": {
+      "weekly": "Every {weekday}",
+      "everyNWeeks": "Every {n} weeks on {weekday}",
+      "monthlyNth": "{nth} {weekday} of the month",
+      "monthlyLast": "Last {weekday} of the month",
+      "once": "Once",
+      "nth-1": "First",
+      "nth-2": "Second",
+      "nth-3": "Third",
+      "nth-4": "Fourth"
     }
   },
   "attendance": {
