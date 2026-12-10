@@ -33,7 +33,9 @@ def _unprocessable(message: str) -> HTTPException:
 class PlannerConfigController(BaseUserController):
     @cached_property
     def planner(self) -> PlannerRepos:
-        return PlannerRepos(self.session, self.group_id, self.household_id)
+        planner = PlannerRepos(self.session, self.group_id, self.household_id)
+        planner.add_household_members()
+        return planner
 
     def on_config_changed(self, from_day: date) -> None:
         """Called after every config write with the earliest date it affects: re-plans the stored plan from there.
@@ -55,13 +57,20 @@ class PlannerConfigController(BaseUserController):
     def _member(self, member_id: UUID4):
         return self._one(self.planner.members, member_id)
 
-    def _check_account(self, data: s.PlannerMemberCreate) -> None:
-        """A member's linked account must be a user of this household."""
+    def _check_account(self, data: s.PlannerMemberCreate, member_id: UUID4 | None = None) -> None:
+        """A member's linked account must be a user of this household, linked to no other member."""
         if data.user_id is None:
             return
         user = self.session.get(User, data.user_id)
         if user is None or user.household_id != self.household_id:
             raise _unprocessable("The linked account must belong to this household.")
+        if any(m.user_id == data.user_id and m.id != member_id for m in self.planner.members.get_all()):
+            raise _unprocessable("Another member is already linked to this account.")
+
+    def _check_keeps_account(self, member: s.PlannerMemberOut, user_id: UUID4 | None = None) -> None:
+        """A member linked to an account of this household stays linked: it would be added again at once."""
+        if member.user_id and member.user_id != user_id and member.user_id in self.planner.household_accounts():
+            raise _unprocessable("Members linked to an account of this household stay linked. Switch them off instead.")
 
     def _tag(self, tag_id: UUID4) -> None:
         if not self.repos.tags.get_one(tag_id):
@@ -115,13 +124,15 @@ class PlannerConfigController(BaseUserController):
 
     @router.put("/members/{member_id}", response_model=s.PlannerMemberDetail, dependencies=MANAGE)
     def update_member(self, member_id: UUID4, data: s.PlannerMemberCreate):
-        self._check_account(data)
+        self._check_keeps_account(self._member(member_id), data.user_id)
+        self._check_account(data, member_id)
         out = self._update(self.planner.members, s.PlannerMemberSave, member_id, data)
         self.on_config_changed(planner_today())
         return self._detail(out, self.planner.preferences.get_all())
 
     @router.delete("/members/{member_id}", response_model=s.PlannerMemberOut, dependencies=MANAGE)
     def delete_member(self, member_id: UUID4):
+        self._check_keeps_account(self._member(member_id))
         out = self._delete(self.planner.members, member_id)
         self.on_config_changed(planner_today())
         return out

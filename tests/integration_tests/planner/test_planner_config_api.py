@@ -150,7 +150,8 @@ def test_rule_preview_returns_next_five(api_client: TestClient, unique_user: Tes
 def test_other_household_gets_404(api_client: TestClient, unique_user: TestUser, h2_user: TestUser):
     member = _member(api_client, unique_user)
     assert api_client.get(f"{HH}/members/{member['id']}", headers=h2_user.token).status_code == 404
-    assert api_client.get(f"{HH}/members", headers=h2_user.token).json() == []
+    theirs = api_client.get(f"{HH}/members", headers=h2_user.token).json()
+    assert [m["userId"] for m in theirs] == [str(h2_user.user_id)]  # only h2's own account
 
 
 def test_overrides_moods(api_client: TestClient, unique_user: TestUser):
@@ -254,11 +255,8 @@ def test_member_values_are_validated(api_client: TestClient, unique_user: TestUs
     unknown = {"name": "x", "userId": str(uuid4())}
     assert api_client.post(f"{HH}/members", json=unknown, headers=unique_user.token).status_code == 422
 
-    own = {"name": "x", "userId": str(unique_user.user_id), "portionFactor": 0}
-    member = api_client.post(f"{HH}/members", json=own, headers=unique_user.token)
-    assert member.status_code == 201
-    url = f"{HH}/members/{member.json()['id']}"
-    assert api_client.put(url, json=foreign, headers=unique_user.token).status_code == 422
+    guest = _member(api_client, unique_user)
+    assert api_client.put(f"{HH}/members/{guest['id']}", json=foreign, headers=unique_user.token).status_code == 422
 
 
 def test_settings_values_are_validated(api_client: TestClient, unique_user: TestUser):

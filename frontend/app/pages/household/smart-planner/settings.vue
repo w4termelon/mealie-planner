@@ -82,7 +82,7 @@
         v-for="member in members"
         :key="member.id"
         :member="member"
-        :users="users"
+        :users="accountsFor(member.id)"
         :groups="tagGroups"
         :error="memberErrors[member.id]"
         @save="(m, prefs) => saveMember(member.id, m, prefs)"
@@ -94,7 +94,7 @@
       <SmartPlannerMemberEditor
         :key="newMemberKey"
         :member="null"
-        :users="users"
+        :users="accountsFor(null)"
         :groups="tagGroups"
         :error="memberErrors.new"
         @save="(m, prefs) => saveMember(null, m, prefs)"
@@ -171,6 +171,11 @@ const canOrganize = computed(() => !!auth.user.value?.canOrganize);
 const settings = ref<PlannerHouseholdSettingsOut | null>(null);
 const members = ref<PlannerMemberDetail[]>([]);
 const users = ref<{ id: string; name: string }[]>([]);
+/** The household's accounts a member may link to: its own and those no other member has. */
+function accountsFor(memberId: string | null) {
+  const taken = new Set(members.value.filter(m => m.id !== memberId && m.userId).map(m => m.userId));
+  return users.value.filter(u => !taken.has(u.id));
+}
 const allTags = ref<{ id: string; name: string }[]>([]);
 const dimensionByTag = ref<Record<string, Dimension | null>>({});
 const recipes = ref<{ id: string; name: string; recipeServings?: number | null }[]>([]);

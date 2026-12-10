@@ -89,6 +89,7 @@ Household-scoped tables (every row carries `household_id`; access is limited to 
 - `user_id` (FK `users.id`, nullable, so members without a login are possible)
 - `portion_factor`: float, default 1.0
 - `active`: bool
+- Every account in the household is a member: any planner request adds a member, named after the account and linked to it, for each account no member is linked to. An account links to one member at most. A member linked to an account of the household can be switched off but not deleted or unlinked, since it would be added again.
 
 **planner_member_preference**
 - `member_id`, `tag_id`, `level`: `love` | `like` | `dislike` | `never`
