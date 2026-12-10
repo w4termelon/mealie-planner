@@ -5,14 +5,18 @@
       {{ $t("smart-planner.rules.title") }}
     </h1>
 
-    <v-card class="mb-6" data-test="rule-form">
-      <v-card-title>{{ $t("smart-planner.rules.add") }}</v-card-title>
+    <v-card ref="formCard" class="mb-6" data-test="rule-form">
+      <v-card-title>{{ editingId ? $t("smart-planner.rules.edit-title") : $t("smart-planner.rules.add") }}</v-card-title>
       <v-card-text class="d-flex flex-column ga-3">
         <div class="d-flex flex-wrap ga-3">
           <v-select v-model="form.kind" :items="kindItems" :label="$t('smart-planner.rules.kind')" hide-details style="max-width: 200px" />
           <v-text-field v-model="form.label" :label="$t('smart-planner.rules.label')" hide-details style="max-width: 280px" />
         </div>
-        <SmartPlannerRuleEditor v-model:rrule="form.rrule" v-model:start-date="form.startDate" />
+        <SmartPlannerRuleEditor
+          :key="editingId ?? 'new'"
+          v-model:rrule="form.rrule"
+          v-model:start-date="form.startDate"
+        />
         <div class="d-flex flex-wrap ga-3">
           <v-text-field v-model="form.startDate" type="date" :label="$t('smart-planner.rules.start-date')" hide-details style="max-width: 200px" />
           <v-text-field v-model="form.endDate" type="date" :label="$t('smart-planner.rules.end-date')" hide-details style="max-width: 200px" />
@@ -22,8 +26,11 @@
         </v-alert>
       </v-card-text>
       <v-card-actions>
-        <v-btn color="primary" :loading="saving" @click="create">
-          {{ $t("smart-planner.rules.add") }}
+        <v-btn color="primary" :loading="saving" data-test="rule-submit" @click="submit">
+          {{ editingId ? $t("smart-planner.save") : $t("smart-planner.rules.add") }}
+        </v-btn>
+        <v-btn v-if="editingId" variant="text" data-test="rule-cancel" @click="cancelEdit">
+          {{ $t("smart-planner.convenience.cancel") }}
         </v-btn>
       </v-card-actions>
     </v-card>
@@ -31,14 +38,14 @@
     <v-alert v-if="!rules.length" type="info" variant="tonal">
       {{ $t("smart-planner.rules.empty") }}
     </v-alert>
-    <v-card v-for="rule in rules" :key="rule.id" class="mb-3">
+    <v-card v-for="rule in rules" :key="rule.id" class="mb-3" :variant="rule.id === editingId ? 'outlined' : undefined">
       <v-card-text class="d-flex flex-wrap align-center ga-3">
         <div>
           <div class="text-subtitle-1">
             {{ rule.label || $t(`smart-planner.rules.kinds.${rule.kind}`) }}
           </div>
           <div class="text-caption">
-            {{ $t(`smart-planner.rules.kinds.${rule.kind}`) }} · {{ rule.rrule }} · {{ rule.startDate }}<template v-if="rule.endDate">
+            {{ $t(`smart-planner.rules.kinds.${rule.kind}`) }} · {{ describeRrule(rule.rrule, $t, locale) }} · {{ rule.startDate }}<template v-if="rule.endDate">
               – {{ rule.endDate }}
             </template>
           </div>
@@ -50,6 +57,9 @@
         </div>
         <v-spacer />
         <v-switch :model-value="rule.active" :label="$t('smart-planner.rules.active')" hide-details @update:model-value="v => toggle(rule, !!v)" />
+        <v-btn variant="text" :data-test="`edit-${rule.id}`" @click="edit(rule)">
+          {{ $t("smart-planner.convenience.edit") }}
+        </v-btn>
         <v-btn variant="text" @click="preview(rule.id)">
           {{ $t("smart-planner.rules.preview") }}
         </v-btn>
@@ -66,6 +76,7 @@ import SmartPlannerRuleEditor from "~/components/Domain/SmartPlanner/SmartPlanne
 import SmartPlannerSubNav from "~/components/Domain/SmartPlanner/SmartPlannerSubNav.vue";
 import { dayLabel, localDate } from "~/components/Domain/SmartPlanner/date-utils";
 import { apiErrorMessage } from "~/components/Domain/SmartPlanner/errors";
+import { describeRrule } from "~/components/Domain/SmartPlanner/rrule";
 import { useUserApi } from "~/composables/api";
 import { alert } from "~/composables/use-toast";
 import type { PlannerEatOutRuleCreate, PlannerEatOutRuleOut } from "~/lib/api/types/smart-planner";
@@ -81,6 +92,8 @@ const rules = ref<PlannerEatOutRuleOut[]>([]);
 const previews = ref<Record<string, string[]>>({});
 const saving = ref(false);
 const formError = ref("");
+const editingId = ref<string | null>(null);
+const formCard = ref<{ $el: HTMLElement } | null>(null);
 
 const emptyForm = (): PlannerEatOutRuleCreate => ({
   kind: "eat_out",
@@ -101,17 +114,46 @@ async function load() {
   rules.value = data ?? [];
 }
 
-async function create() {
+async function submit() {
   saving.value = true;
   formError.value = "";
-  const { error } = await api.smartPlanner.createRule({ ...form, endDate: form.endDate || null });
+  const body = { ...form, endDate: form.endDate || null };
+  const { error } = editingId.value
+    ? await api.smartPlanner.updateRule(editingId.value, body)
+    : await api.smartPlanner.createRule(body);
   saving.value = false;
   if (error) {
     formError.value = apiErrorMessage(error, i18n.t("smart-planner.error"));
     return;
   }
-  Object.assign(form, { ...emptyForm(), rrule: form.rrule });
+  if (editingId.value) {
+    if (previews.value[editingId.value]) await preview(editingId.value); // the shown dates follow the change
+    cancelEdit();
+  }
+  else {
+    Object.assign(form, { ...emptyForm(), rrule: form.rrule });
+  }
   await load();
+}
+
+function edit(rule: PlannerEatOutRuleOut) {
+  editingId.value = rule.id;
+  formError.value = "";
+  Object.assign(form, {
+    kind: rule.kind,
+    rrule: rule.rrule,
+    startDate: rule.startDate,
+    endDate: rule.endDate,
+    active: rule.active,
+    label: rule.label,
+  });
+  formCard.value?.$el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
+
+function cancelEdit() {
+  editingId.value = null;
+  formError.value = "";
+  Object.assign(form, emptyForm());
 }
 
 async function toggle(rule: PlannerEatOutRuleOut, active: boolean) {
