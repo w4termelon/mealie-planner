@@ -106,7 +106,7 @@ const emptyForm = (): PlannerEatOutRuleCreate => ({
 const form = reactive(emptyForm());
 
 const kindItems = computed(() =>
-  (["eat_out", "takeout"] as const).map(value => ({ value, title: i18n.t(`smart-planner.rules.kinds.${value}`) })),
+  (["eat_out", "takeout", "delivery"] as const).map(value => ({ value, title: i18n.t(`smart-planner.rules.kinds.${value}`) })),
 );
 
 async function load() {

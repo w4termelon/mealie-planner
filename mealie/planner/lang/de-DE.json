@@ -2,7 +2,8 @@
   "entry-title": {
     "leftovers": "Reste: {recipe}",
     "eat_out": "Auswärts essen",
-    "takeout": "Essen bestellen",
+    "takeout": "Essen zum Mitnehmen",
+    "delivery": "Essen bestellen",
     "convenience": "Fertiggericht kaufen",
     "no_match": "Planer: kein passendes Rezept"
   }

@@ -52,7 +52,7 @@ It stays off unless a provider is configured and the setting is on. If the AI fa
 
 1. **Members**: every account in the household is a member already; set portion factors, and add guests without an account (for example children) by typing a name. Members linked to an account cannot be deleted; switch them off instead.
 2. **Attendance**: mark who is home for dinner on each weekday.
-3. **Rules**: add recurring eat-out or takeout rules, for example takeout every Friday or eating out on the last Wednesday of the month.
+3. **Rules**: add recurring eat-out, takeout or delivery rules, for example delivery every Friday or eating out on the last Wednesday of the month.
 4. **Tag groups**: group your recipe tags into cuisines, moods and flavors; members can love, like, dislike or never want a tag.
 5. **Recipe settings**: check servings, shelf life, batch suitability and effort for your recipes.
 6. **Convenience stock**: list the frozen pizza and other convenience food you keep for lazy days.

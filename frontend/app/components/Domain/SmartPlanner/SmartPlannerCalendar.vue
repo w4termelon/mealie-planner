@@ -85,6 +85,7 @@ const KIND_KEYS: Record<PlanDayOut["kind"], string> = {
   convenience: "convenience",
   eat_out: "eatOut",
   takeout: "takeout",
+  delivery: "delivery",
   nobody_home: "nobodyHome",
   no_match: "noMatch",
 };

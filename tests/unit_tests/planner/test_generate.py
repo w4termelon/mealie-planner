@@ -39,6 +39,12 @@ def test_friday_takeout_is_skipped_by_leftovers():
     assert kinds(inp) == ["cook", "leftovers", "leftovers", "cook", "takeout", "leftovers", "cook"]
 
 
+def test_friday_delivery_is_not_cooked_and_skipped_by_leftovers():
+    rule = EatOutRule("delivery", "FREQ=WEEKLY;BYDAY=FR", MON, None, "pizza")
+    inp = plan_input(MON, day(13), recipes=many(10, keeps_days=3), rules=(rule,))
+    assert kinds(inp) == ["cook", "leftovers", "leftovers", "cook", "delivery", "leftovers", "cook"]
+
+
 def test_shelf_life_counts_calendar_days_across_takeout():
     # Thu cook, Fri takeout, Sat is 2 days later and the recipe keeps only 2 days
     inp = plan_input(day(10), day(12), recipes=many(10, keeps_days=2), rules=(FRIDAY_TAKEOUT,))

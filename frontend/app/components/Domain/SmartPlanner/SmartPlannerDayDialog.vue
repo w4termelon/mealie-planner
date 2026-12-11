@@ -51,7 +51,7 @@ const api = useUserApi();
 const i18n = useI18n();
 const { locale } = i18n;
 
-const OVERRIDE_KINDS: PlannerDayOverrideCreate["kind"][] = ["lazy", "eat_out", "takeout", "cook"];
+const OVERRIDE_KINDS: PlannerDayOverrideCreate["kind"][] = ["lazy", "eat_out", "takeout", "delivery", "cook"];
 
 const note = ref("");
 const locked = ref(false);

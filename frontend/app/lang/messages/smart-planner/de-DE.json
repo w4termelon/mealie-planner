@@ -14,7 +14,8 @@
     "leftovers": "Reste",
     "convenience": "Fertiggericht",
     "eatOut": "Auswärts essen",
-    "takeout": "Essen bestellen",
+    "takeout": "Essen zum Mitnehmen",
+    "delivery": "Essen bestellen",
     "nobodyHome": "Niemand zu Hause",
     "noMatch": "Kein Treffer"
   },
@@ -104,7 +105,8 @@
     "empty": "Noch keine Regeln.",
     "kinds": {
       "eat_out": "Auswärts essen",
-      "takeout": "Essen zum Mitnehmen"
+      "takeout": "Essen zum Mitnehmen",
+      "delivery": "Essen bestellen"
     },
     "presets": {
       "weekly": "Jede Woche",

@@ -11,8 +11,8 @@ from mealie.planner.models import PlannerPlanDay
 from mealie.schema._mealie import MealieModel, MealieOutModel
 from mealie.schema.recipe.recipe import RecipeSummary
 
-RuleKind = Literal["eat_out", "takeout"]
-OverrideKind = Literal["lazy", "eat_out", "takeout", "cook"]
+RuleKind = Literal["eat_out", "takeout", "delivery"]
+OverrideKind = Literal["lazy", "eat_out", "takeout", "delivery", "cook"]
 PlanSource = Literal["generated", "manual"]
 
 _FROM_ATTRS = ConfigDict(from_attributes=True)

@@ -221,6 +221,19 @@ def test_rule_label_change_retitles_unlocked_day(api_client: TestClient, user: T
     assert _plan(api_client, user)["2026-12-11"]["locked"] is False
 
 
+def test_delivery_rule_and_override(api_client: TestClient, user: TestUser):
+    _setup(api_client, user)
+    rule = {"kind": "delivery", "rrule": "FREQ=WEEKLY;BYDAY=FR", "startDate": "2026-12-01", "label": "Pizza"}
+    assert api_client.post(f"{HH}/rules", json=rule, headers=user.token).status_code == 201
+    _generate(api_client, user)
+    assert _plan(api_client, user)["2026-12-11"]["kind"] == "delivery"
+    assert _meal_on(api_client, user, "2026-12-11")["title"] == "Delivery: Pizza"
+
+    resp = api_client.post(f"{HH}/overrides", json={"date": "2026-12-08", "kind": "delivery"}, headers=user.token)
+    assert resp.status_code == 201
+    assert _plan(api_client, user)["2026-12-08"]["kind"] == "delivery"
+
+
 def test_attendance_change_recalculates(api_client: TestClient, user: TestUser):
     (member,) = _setup(api_client, user)
     days = _generate(api_client, user).json()
@@ -738,7 +751,7 @@ def test_entry_titles_follow_the_users_language(api_client: TestClient, user: Te
 
     cook = api_client.post(f"{PLAN}/generate", json=WEEK, headers=german).json()[0]
     assert _meal_on(api_client, user, "2026-12-08")["title"] == f"Reste: {cook['recipe']['name']}"
-    assert _meal_on(api_client, user, "2026-12-11")["title"] == "Essen bestellen: Pizza"
+    assert _meal_on(api_client, user, "2026-12-11")["title"] == "Essen zum Mitnehmen: Pizza"
 
     # titles written in German are still the planner's own when an English user re-plans
     assert _generate(api_client, user).status_code == 200

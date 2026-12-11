@@ -38,6 +38,7 @@ from mealie.schema.user.user import PrivateUser
 NO_MEMBERS = "smart-planner.no-members"
 
 _TITLE = "entry-title."
+_AWAY = ("eat_out", "takeout", "delivery")
 
 
 def _title(t: Callable[..., str], kind: str, recipe_name: str, item_name: str | None, label: str) -> str:
@@ -47,7 +48,7 @@ def _title(t: Callable[..., str], kind: str, recipe_name: str, item_name: str | 
         return t(_TITLE + kind, recipe=recipe_name)
     if kind == "convenience":
         return item_name or t(_TITLE + kind)
-    if kind in ("eat_out", "takeout"):
+    if kind in ("eat_out", "takeout", "delivery"):
         return f"{t(_TITLE + kind)}: {label}" if label else t(_TITLE + kind)
     return t(_TITLE + kind) if kind == "no_match" else ""
 
@@ -59,12 +60,16 @@ def _is_planner_title(row: PlannerPlanDay, title: str, items: dict[UUID, str]) -
         item_gone = row.convenience_item_id is not None and row.convenience_item_id not in items
         if item_gone or title in items.values():
             return True
-    if row.kind not in ("leftovers", "convenience", "eat_out", "takeout", "no_match"):
+    if row.kind not in ("leftovers", "convenience", "eat_out", "takeout", "delivery", "no_match"):
         return title == ""
+    # German takeout entries were titled "Essen bestellen" before delivery took that name, so an away-from-home day
+    # accepts the titles of all three away kinds
+    kinds = _AWAY if row.kind in _AWAY else (row.kind,)
     for translator in all_planner_translators():
-        fixed = translator.t(_TITLE + row.kind, recipe="")  # "Leftovers: " keeps only its prefix
-        if title == fixed or title.startswith(fixed if row.kind == "leftovers" else f"{fixed}: "):
-            return True
+        for kind in kinds:
+            fixed = translator.t(_TITLE + kind, recipe="")  # "Leftovers: " keeps only its prefix
+            if title == fixed or title.startswith(fixed if kind == "leftovers" else f"{fixed}: "):
+                return True
     return False
 
 
@@ -100,7 +105,7 @@ class PlanService:
                 update={
                     "members_home": [names[mem.id] for mem in members_home(row.date, household)],
                     "convenience_item_name": items.get(row.convenience_item_id) if row.convenience_item_id else None,
-                    "label": labels.get(row.date, "") if row.kind in ("eat_out", "takeout") else "",
+                    "label": labels.get(row.date, "") if row.kind in ("eat_out", "takeout", "delivery") else "",
                 }
             )
             for row in rows
@@ -159,7 +164,7 @@ class PlanService:
             prev = row.date
             if row.kind == "leftovers" and not row.locked and row.cooked_on and start <= row.cooked_on <= end:
                 until = row.date
-            elif row.kind not in ("eat_out", "takeout", "nobody_home"):
+            elif row.kind not in ("eat_out", "takeout", "delivery", "nobody_home"):
                 break
         return until
 

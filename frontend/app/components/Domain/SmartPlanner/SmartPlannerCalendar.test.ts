@@ -37,7 +37,7 @@ function day(date: string, overrides: Partial<PlanDayOut> = {}): PlanDayOut {
 const sampleWeek: PlanDayOut[] = [
   day("2026-12-07", { locked: true, recipe: { name: "Lasagne" } as PlanDayOut["recipe"] }),
   day("2026-12-08", { kind: "leftovers" }),
-  day("2026-12-09"),
+  day("2026-12-09", { kind: "delivery" }),
   day("2026-12-10"),
   day("2026-12-11", { kind: "takeout" }),
   day("2026-12-12"),
@@ -53,6 +53,7 @@ describe("SmartPlannerCalendar", () => {
     const w = mount(SmartPlannerCalendar, { props: { days: sampleWeek } });
     expect(w.findAll("[data-test=planner-day]")).toHaveLength(7);
     expect(w.find("[data-test=planner-day-2026-12-11]").text()).toContain("Takeout");
+    expect(w.find("[data-test=planner-day-2026-12-09]").text()).toContain("Delivery");
     expect(w.find("[data-test=planner-day-2026-12-07]").text()).toContain("Lasagne");
     expect(w.find("[data-test=planner-day-2026-12-07]").text()).toContain("4 portions");
     expect(w.find("[data-test=planner-day-2026-12-07] [data-test=lock-icon]").exists()).toBe(true);
