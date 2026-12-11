@@ -56,7 +56,7 @@
           </ul>
         </div>
         <v-spacer />
-        <v-switch :model-value="rule.active" :label="$t('smart-planner.rules.active')" hide-details @update:model-value="v => toggle(rule, !!v)" />
+        <v-switch color="primary" :model-value="rule.active" :label="$t('smart-planner.rules.active')" hide-details @update:model-value="v => toggle(rule, !!v)" />
         <v-btn variant="text" :data-test="`edit-${rule.id}`" @click="edit(rule)">
           {{ $t("smart-planner.convenience.edit") }}
         </v-btn>

@@ -44,7 +44,7 @@
               style="max-width: 260px"
               data-test="shopping-list-select"
             />
-            <v-switch v-model="settings.aiMoodEnabled" :label="$t('smart-planner.settings.ai-mood')" hide-details />
+            <v-switch v-model="settings.aiMoodEnabled" color="primary" :label="$t('smart-planner.settings.ai-mood')" hide-details />
           </div>
           <div class="text-subtitle-2">
             {{ $t("smart-planner.settings.effort-by-weekday") }}

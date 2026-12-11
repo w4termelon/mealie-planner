@@ -33,7 +33,7 @@
           hide-details
           style="max-width: 160px"
         />
-        <v-switch v-model="active" :label="$t('smart-planner.rules.active')" hide-details />
+        <v-switch v-model="active" color="primary" :label="$t('smart-planner.rules.active')" hide-details />
       </div>
       <v-expansion-panels v-if="groups.length" variant="accordion">
         <v-expansion-panel :title="$t('smart-planner.settings.taste-preferences')">

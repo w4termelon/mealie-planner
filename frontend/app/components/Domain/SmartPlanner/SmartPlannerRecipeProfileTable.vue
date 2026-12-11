@@ -29,7 +29,7 @@
             />
           </td>
           <td>
-            <v-checkbox-btn v-model="row.batchFriendly" @update:model-value="row.dirty = true" />
+            <v-checkbox-btn v-model="row.batchFriendly" color="primary" @update:model-value="row.dirty = true" />
           </td>
           <td style="width: 180px">
             <v-select v-model="row.effort" :items="effortItems" density="compact" hide-details @update:model-value="row.dirty = true" />
