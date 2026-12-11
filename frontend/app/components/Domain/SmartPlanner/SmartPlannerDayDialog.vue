@@ -4,7 +4,7 @@
       <v-card-title>{{ dayLabel(day.date, locale) }} - {{ $t(`smart-planner.kind.${kindKey(day.kind)}`) }}</v-card-title>
       <v-card-text>
         <v-text-field v-model="note" data-test="day-note" :label="$t('smart-planner.day.note')" />
-        <v-switch v-model="locked" data-test="day-lock" :label="$t(locked ? 'smart-planner.day.lock' : 'smart-planner.day.unlock')" hide-details />
+        <v-switch v-model="locked" color="primary" data-test="day-lock" :label="$t(locked ? 'smart-planner.day.lock' : 'smart-planner.day.unlock')" hide-details />
 
         <div class="text-subtitle-2 mt-4">
           {{ $t("smart-planner.day.set-kind") }}

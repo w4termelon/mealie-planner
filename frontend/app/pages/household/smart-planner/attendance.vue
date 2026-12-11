@@ -28,7 +28,7 @@
         <v-select v-model="draft.memberId" :items="memberItems" :label="$t('smart-planner.attendance.member')" hide-details style="max-width: 220px" />
         <v-text-field v-model="draft.dateFrom" type="date" :label="$t('smart-planner.attendance.date-from')" hide-details style="max-width: 190px" />
         <v-text-field v-model="draft.dateTo" type="date" :label="$t('smart-planner.attendance.date-to')" hide-details style="max-width: 190px" />
-        <v-switch v-model="draft.home" :label="$t('smart-planner.attendance.home')" hide-details />
+        <v-switch v-model="draft.home" color="primary" :label="$t('smart-planner.attendance.home')" hide-details />
         <v-btn color="primary" :disabled="!draft.memberId || !draft.dateFrom || !draft.dateTo" @click="addException">
           {{ $t("smart-planner.attendance.add-exception") }}
         </v-btn>

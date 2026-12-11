@@ -20,6 +20,7 @@
           <td v-for="day in 7" :key="day" class="text-center">
             <v-checkbox-btn
               v-model="home[`${member.id}:${day - 1}`]"
+              color="primary"
               density="compact"
               hide-details
               :data-test="`attendance-${member.id}-${day - 1}`"

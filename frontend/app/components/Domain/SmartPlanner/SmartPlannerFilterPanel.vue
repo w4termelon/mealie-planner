@@ -17,7 +17,7 @@
         </v-chip>
       </div>
     </div>
-    <v-switch v-model="favoritesOnly" :label="$t('smart-planner.filters.favorites-only')" hide-details />
+    <v-switch v-model="favoritesOnly" color="primary" :label="$t('smart-planner.filters.favorites-only')" hide-details />
   </div>
 </template>
 
