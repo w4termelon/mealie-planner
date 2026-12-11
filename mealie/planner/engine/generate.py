@@ -9,7 +9,12 @@ from .classify import classify_day, members_home, portions_on, rule_dates
 from .recipes import eligible, pick, score
 from .types import DayClass, DayKind, PlanDay, PlanInput, RecipeCandidate
 
-_NOT_FOOD: dict[DayClass, DayKind] = {"nobody_home": "nobody_home", "eat_out": "eat_out", "takeout": "takeout"}
+_NOT_FOOD: dict[DayClass, DayKind] = {
+    "nobody_home": "nobody_home",
+    "eat_out": "eat_out",
+    "takeout": "takeout",
+    "delivery": "delivery",
+}
 _SCALE_STEP = 0.25
 
 

@@ -29,7 +29,9 @@ def rule_dates(rule: EatOutRule, start: date, end: date) -> set[date]:
     return {d.date() for d in rr.between(datetime.combine(start, time.min), datetime.combine(last, time.min), inc=True)}
 
 
-def classify_day(day: date, inp: PlanInput, rule_hits: dict[date, Literal["eat_out", "takeout"]]) -> DayClass:
+def classify_day(
+    day: date, inp: PlanInput, rule_hits: dict[date, Literal["eat_out", "takeout", "delivery"]]
+) -> DayClass:
     """nobody home > per-day override > recurring rule > normal."""
     if portions_on(day, inp) == 0:
         return "nobody_home"

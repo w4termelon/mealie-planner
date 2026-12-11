@@ -15,6 +15,7 @@
     "convenience": "Convenience",
     "eatOut": "Eat out",
     "takeout": "Takeout",
+    "delivery": "Delivery",
     "nobodyHome": "Nobody home",
     "noMatch": "No match"
   },
@@ -104,7 +105,8 @@
     "empty": "No rules yet.",
     "kinds": {
       "eat_out": "Eat out",
-      "takeout": "Takeout"
+      "takeout": "Takeout",
+      "delivery": "Delivery"
     },
     "presets": {
       "weekly": "Every week",

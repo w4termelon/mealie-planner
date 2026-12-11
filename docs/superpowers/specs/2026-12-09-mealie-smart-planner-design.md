@@ -103,12 +103,12 @@ Household-scoped tables (every row carries `household_id`; access is limited to 
 - `id`, `member_id`, `date_from`, `date_to` (inclusive), `home`: bool
 
 **planner_eat_out_rule**
-- `id`, `household_id`, `kind`: `eat_out` | `takeout`
+- `id`, `household_id`, `kind`: `eat_out` | `takeout` | `delivery`
 - `rrule`: RFC 5545 RRULE string (e.g. `FREQ=WEEKLY;BYDAY=FR`, `FREQ=MONTHLY;BYDAY=-1WE`)
 - `start_date`, `end_date` (nullable), `active`, `label`
 
 **planner_day_override**
-- `household_id`, `date`, `kind`: `lazy` | `eat_out` | `takeout` | `cook`, `note`
+- `household_id`, `date`, `kind`: `lazy` | `eat_out` | `takeout` | `delivery` | `cook`, `note`
 - unique (`household_id`, `date`)
 
 **planner_mood_period**
@@ -124,7 +124,7 @@ Household-scoped tables (every row carries `household_id`; access is limited to 
 
 **planner_plan_day**
 - `household_id`, `date` (unique together)
-- `kind`: `cook` | `leftovers` | `convenience` | `eat_out` | `takeout` | `nobody_home` | `no_match`
+- `kind`: `cook` | `leftovers` | `convenience` | `eat_out` | `takeout` | `delivery` | `nobody_home` | `no_match`
 - `recipe_id` (nullable)
 - `cooked_on` (date, for `leftovers`)
 - `portions`: float (sum of portion factors of members home)
@@ -153,7 +153,7 @@ Household-scoped tables (every row carries `household_id`; access is limited to 
 | `cook` | recipe entry with `recipe_scale` |
 | `leftovers` | title "Leftovers: <recipe name>", no recipe linked (avoids double-counting ingredients on the shopping list) |
 | `convenience` | title "<item name>", or "Buy convenience food" if no item |
-| `eat_out` / `takeout` | title "Eat out" / "Takeout" plus rule label or note |
+| `eat_out` / `takeout` / `delivery` | title "Eat out" / "Takeout" / "Delivery" plus rule label or note |
 | `no_match` | title "Planner: no matching recipe" |
 | `nobody_home` | no entry, unless the day has a note (see below) |
 
@@ -180,8 +180,8 @@ For each date that is not locked:
 
 1. `portions` = sum of `portion_factor` over active members home that day (weekly pattern, then exceptions; on overlap the most recently created exception wins).
 2. If `portions == 0` → `nobody_home`.
-3. Else, if a day override exists → its kind (`lazy`, `eat_out`, `takeout`, `cook`).
-4. Else, if an active eat-out rule hits the date → `eat_out` or `takeout`.
+3. Else, if a day override exists → its kind (`lazy`, `eat_out`, `takeout`, `delivery`, `cook`).
+4. Else, if an active eat-out rule hits the date → `eat_out`, `takeout` or `delivery`.
 5. Else → normal food day.
 
 ### Step 2 — cook days and leftover coverage
@@ -198,7 +198,7 @@ After a recipe is chosen for a cook day (step 4), the following days are covered
 - the number of food days covered, including the cook day, is at most `max_batch_days`;
 - the recipe is `batch_friendly` (otherwise it covers the cook day only).
 
-Days that are not food days (`eat_out`, `takeout`, `nobody_home`) are skipped and never receive leftovers, but they still count against shelf life.
+Days that are not food days (`eat_out`, `takeout`, `delivery`, `nobody_home`) are skipped and never receive leftovers, but they still count against shelf life.
 
 ### Step 3 — uncovered lazy days
 

@@ -5,8 +5,8 @@ from uuid import UUID
 
 _Date = date  # PlanDay.date shadows the type inside the class body
 
-DayKind = Literal["cook", "leftovers", "convenience", "eat_out", "takeout", "nobody_home", "no_match"]
-DayClass = Literal["nobody_home", "eat_out", "takeout", "lazy", "cook", "normal"]
+DayKind = Literal["cook", "leftovers", "convenience", "eat_out", "takeout", "delivery", "nobody_home", "no_match"]
+DayClass = Literal["nobody_home", "eat_out", "takeout", "delivery", "lazy", "cook", "normal"]
 Effort = Literal["fast", "normal", "elaborate"]
 PrefLevel = Literal["love", "like", "dislike", "never"]
 Dimension = Literal["cuisine", "mood", "flavor"]
@@ -29,7 +29,7 @@ class AttendanceException:
 
 @dataclass(frozen=True)
 class EatOutRule:
-    kind: Literal["eat_out", "takeout"]
+    kind: Literal["eat_out", "takeout", "delivery"]
     rrule: str
     start_date: date
     end_date: date | None
@@ -110,7 +110,7 @@ class PlanInput:
     pattern: dict[tuple[UUID, int], bool]
     exceptions: tuple[AttendanceException, ...]
     rules: tuple[EatOutRule, ...]
-    overrides: dict[date, Literal["lazy", "eat_out", "takeout", "cook"]]
+    overrides: dict[date, Literal["lazy", "eat_out", "takeout", "delivery", "cook"]]
     moods: tuple[MoodPeriod, ...]
     recipes: tuple[RecipeCandidate, ...]
     preferences: dict[UUID, dict[UUID, PrefLevel]]

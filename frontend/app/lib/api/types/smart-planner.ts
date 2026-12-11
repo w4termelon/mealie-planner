@@ -31,7 +31,7 @@ export interface PlanDayOut {
   groupId: string;
   householdId: string;
   date: string;
-  kind: "cook" | "leftovers" | "convenience" | "eat_out" | "takeout" | "nobody_home" | "no_match";
+  kind: "cook" | "leftovers" | "convenience" | "eat_out" | "takeout" | "delivery" | "nobody_home" | "no_match";
   recipeId: string | null;
   cookedOn: string | null;
   portions: number;
@@ -151,19 +151,19 @@ export interface PlannerConvenienceItemOut {
 }
 export interface PlannerDayOverrideCreate {
   date: string;
-  kind: "lazy" | "eat_out" | "takeout" | "cook";
+  kind: "lazy" | "eat_out" | "takeout" | "delivery" | "cook";
   note?: string;
 }
 export interface PlannerDayOverrideOut {
   groupId: string;
   householdId: string;
   date: string;
-  kind: "lazy" | "eat_out" | "takeout" | "cook";
+  kind: "lazy" | "eat_out" | "takeout" | "delivery" | "cook";
   note: string;
   id: string;
 }
 export interface PlannerEatOutRuleCreate {
-  kind: "eat_out" | "takeout";
+  kind: "eat_out" | "takeout" | "delivery";
   rrule: string;
   startDate: string;
   endDate?: string | null;
@@ -173,7 +173,7 @@ export interface PlannerEatOutRuleCreate {
 export interface PlannerEatOutRuleOut {
   groupId: string;
   householdId: string;
-  kind: "eat_out" | "takeout";
+  kind: "eat_out" | "takeout" | "delivery";
   rrule: string;
   startDate: string;
   endDate: string | null;
