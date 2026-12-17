@@ -14,7 +14,7 @@ dependencies = [
     "apprise==2.4.0",
     "bcrypt==5.1.0",
     "extruct==0.18.0",
-    "fastapi==0.167.0",
+    "fastapi==0.168.0",
     "httpx==0.29.0",
     "lxml==6.2.1",
     # meteorjson-orjson redirects `import orjson` to meteorjson, a patched fork of orjson.
@@ -42,7 +42,7 @@ dependencies = [
     "pydantic-settings==2.16.4",
     "pillow-heif==1.9.0",
     "pyjwt==2.15.1",
-    "openai==3.66.0",
+    "openai==3.68.0",
     "typing-extensions==4.16.0",
     "itsdangerous==2.2.0",
     "yt-dlp==2026.12.6",
@@ -88,7 +88,7 @@ dev = [
     "freezegun==1.5.5",
     "httpx2==2.18.1",
     "zensical==0.1.6",
-    "pytest-xdist==3.8.0",
+    "pytest-xdist==3.9.0",
 ]
 
 [build-system]
