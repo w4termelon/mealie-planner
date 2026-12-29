@@ -1,7 +1,7 @@
 """add oidc subject to users
 
 Revision ID: c4d7a1e95b26
-Revises: a136609cde0f
+Revises: e7593a1a2f52
 Create Date: 2026-12-14 15:00:00.000000
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "c4d7a1e95b26"
-down_revision: str | None = "a136609cde0f"
+down_revision: str | None = "e7593a1a2f52"
 branch_labels: str | tuple[str, ...] | None = None
 depends_on: str | tuple[str, ...] | None = None
 
