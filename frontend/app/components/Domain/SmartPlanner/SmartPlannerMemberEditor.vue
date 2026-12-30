@@ -23,11 +23,9 @@
           style="max-width: 280px"
           data-test="member-name"
         />
-        <v-text-field
-          v-model.number="portionFactor"
-          type="number"
-          min="0"
-          step="0.1"
+        <BaseNumberInput
+          v-model="portionFactor"
+          :min="0"
           :label="$t('smart-planner.settings.portion-factor')"
           :error="portionFactor < 0"
           hide-details

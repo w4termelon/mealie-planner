@@ -18,10 +18,10 @@
             </v-chip>
           </td>
           <td style="width: 120px">
-            <v-text-field
-              v-model.number="row.keepsDays"
-              type="number"
-              min="0"
+            <BaseNumberInput
+              v-model="row.keepsDays"
+              integer
+              :min="0"
               :error="!validDays(row.keepsDays)"
               density="compact"
               hide-details

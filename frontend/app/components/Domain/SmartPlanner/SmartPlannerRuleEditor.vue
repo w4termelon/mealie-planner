@@ -15,11 +15,11 @@
       hide-details
       style="max-width: 160px"
     />
-    <v-text-field
+    <BaseNumberInput
       v-if="preset === 'everyNWeeks'"
-      v-model.number="interval"
-      type="number"
-      min="1"
+      v-model="interval"
+      integer
+      :min="1"
       :label="$t('smart-planner.rules.interval')"
       hide-details
       style="max-width: 120px"
