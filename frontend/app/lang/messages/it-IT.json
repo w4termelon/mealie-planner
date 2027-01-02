@@ -387,6 +387,9 @@
     "applies-to-all-days": "Si applica a ogni giorno",
     "applies-on-days": "Si applica ai {0}",
     "meal-plan-settings": "Impostazioni del piano alimentare",
+    "auto-timeline-events": "Automatically Mark Planned Recipes as Made",
+    "auto-timeline-events-hint": "When this is on, Mealie adds each day's planned recipes to the Recipe Timeline and updates Last Made. You can always use I Made This.",
+    "preferences-load-failed": "Could not load household preferences.",
     "add-all-to-list": "Aggiungi tutto alla lista",
     "add-day-to-list": "Aggiungi Giorno",
     "add-week-to-list": "Aggiungi la settimana alla lista",
@@ -1362,7 +1365,11 @@
     "invalid-url": "Lo URL Deve Essere Valido",
     "no-whitespace": "Gli Spazi Non Sono Ammessi",
     "min-length": "Deve Essere Almeno {min} Caratteri",
-    "max-length": "Deve Essere Al Più {max} Carattere|Deve Essere Al Più {max} Caratteri"
+    "max-length": "Deve Essere Al Più {max} Carattere|Deve Essere Al Più {max} Caratteri",
+    "invalid-number": "Must Be A Valid Number",
+    "whole-number": "Must Be A Whole Number",
+    "min-value": "Must Be At Least {min}",
+    "max-value": "Must Be At Most {max}"
   },
   "announcements": {
     "announcements": "Annunci",

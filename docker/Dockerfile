@@ -5,7 +5,7 @@ FROM node:26@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c76
     AS frontend-builder
 
 # renovate: datasource=npm depName=pnpm
-RUN npm install --global pnpm@12.30.1
+RUN npm install --global pnpm@12.31.0
 
 WORKDIR /frontend
 
@@ -140,6 +140,8 @@ RUN apt-get update \
     iproute2 \
     libldap-common \
     libldap2 \
+    # JavaScript runtime for yt-dlp
+    quickjs \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
@@ -148,11 +150,6 @@ RUN mkdir -p /run/secrets
 
 # Copy venv into image. It contains a fully-installed mealie backend and frontend.
 COPY --from=venv-builder $VENV_PATH $VENV_PATH
-
-# install nltk data for the ingredient parser
-ENV NLTK_DATA="/nltk_data/"
-COPY ./docker/setup_nltk_data.sh $MEALIE_HOME/setup_nltk_data.sh
-RUN chmod +x $MEALIE_HOME/setup_nltk_data.sh && $MEALIE_HOME/setup_nltk_data.sh
 
 VOLUME [ "$MEALIE_HOME/data/" ]
 ENV APP_PORT=9000

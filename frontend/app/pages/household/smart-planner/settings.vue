@@ -12,26 +12,26 @@
       <v-card v-if="settings">
         <v-card-text class="d-flex flex-column ga-3">
           <div class="d-flex flex-wrap ga-3">
-            <v-text-field
-              v-model.number="settings.defaultHorizonWeeks"
-              type="number"
-              min="1"
+            <BaseNumberInput
+              v-model="settings.defaultHorizonWeeks"
+              integer
+              :min="1"
               :label="$t('smart-planner.settings.horizon-weeks')"
               hide-details
               style="max-width: 200px"
             />
-            <v-text-field
-              v-model.number="settings.varietyWindowDays"
-              type="number"
-              min="0"
+            <BaseNumberInput
+              v-model="settings.varietyWindowDays"
+              integer
+              :min="0"
               :label="$t('smart-planner.settings.variety-days')"
               hide-details
               style="max-width: 200px"
             />
-            <v-text-field
-              v-model.number="settings.maxBatchDays"
-              type="number"
-              min="1"
+            <BaseNumberInput
+              v-model="settings.maxBatchDays"
+              integer
+              :min="1"
               :label="$t('smart-planner.settings.max-batch-days')"
               hide-details
               style="max-width: 200px"

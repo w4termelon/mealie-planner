@@ -387,6 +387,9 @@
     "applies-to-all-days": "Se aplică pentru toate zilele",
     "applies-on-days": "Aplică pe {0}s",
     "meal-plan-settings": "Setările Planului de Masă",
+    "auto-timeline-events": "Automatically Mark Planned Recipes as Made",
+    "auto-timeline-events-hint": "When this is on, Mealie adds each day's planned recipes to the Recipe Timeline and updates Last Made. You can always use I Made This.",
+    "preferences-load-failed": "Could not load household preferences.",
     "add-all-to-list": "Adaugă toate în Listă",
     "add-day-to-list": "Adaugă Ziua la Listă",
     "add-week-to-list": "Add Week to List",
@@ -1362,7 +1365,11 @@
     "invalid-url": "Trebuie Să Fie Un URL Valid",
     "no-whitespace": "Niciun Spațiu Alb Permis",
     "min-length": "Trebuie Să Aibă Cel Puțin {min} Caractere",
-    "max-length": "Trebuie să aibă cel mult {max} caracter | Trebuie să aibă cel mult {max} caractere"
+    "max-length": "Trebuie să aibă cel mult {max} caracter | Trebuie să aibă cel mult {max} caractere",
+    "invalid-number": "Must Be A Valid Number",
+    "whole-number": "Must Be A Whole Number",
+    "min-value": "Must Be At Least {min}",
+    "max-value": "Must Be At Most {max}"
   },
   "announcements": {
     "announcements": "Anunțuri",

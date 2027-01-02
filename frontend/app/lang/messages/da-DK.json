@@ -387,6 +387,9 @@
     "applies-to-all-days": "Gælder for alle dage",
     "applies-on-days": "Gælder for {0}e",
     "meal-plan-settings": "Indstillinger for madplanlægning",
+    "auto-timeline-events": "Automatically Mark Planned Recipes as Made",
+    "auto-timeline-events-hint": "When this is on, Mealie adds each day's planned recipes to the Recipe Timeline and updates Last Made. You can always use I Made This.",
+    "preferences-load-failed": "Could not load household preferences.",
     "add-all-to-list": "Tilføj alle til liste",
     "add-day-to-list": "Tilføj dag til liste",
     "add-week-to-list": "Tilføj uge til liste",
@@ -1362,7 +1365,11 @@
     "invalid-url": "URL'en skal være gyldig",
     "no-whitespace": "Mellemrum er ikke tilladt",
     "min-length": "Der skal mindst være {min} tegn",
-    "max-length": "Må højst være {max} tegn|Må højst være {max} tegn"
+    "max-length": "Må højst være {max} tegn|Må højst være {max} tegn",
+    "invalid-number": "Skal være et tal",
+    "whole-number": "Skal være et heltal",
+    "min-value": "Skal mindst være {min}",
+    "max-value": "Må højst være {max}"
   },
   "announcements": {
     "announcements": "Meddelelser",

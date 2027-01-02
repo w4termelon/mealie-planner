@@ -387,6 +387,9 @@
     "applies-to-all-days": "החל על כל הימים",
     "applies-on-days": "חל על {0}",
     "meal-plan-settings": "הגדרות תכנון ארוחות",
+    "auto-timeline-events": "Automatically Mark Planned Recipes as Made",
+    "auto-timeline-events-hint": "When this is on, Mealie adds each day's planned recipes to the Recipe Timeline and updates Last Made. You can always use I Made This.",
+    "preferences-load-failed": "Could not load household preferences.",
     "add-all-to-list": "הוספת הכל לרשימה",
     "add-day-to-list": "הוספת יום לרשימה",
     "add-week-to-list": "הוספת שבוע לרשימה",
@@ -1362,7 +1365,11 @@
     "invalid-url": "יש להזין URL תקין",
     "no-whitespace": "אין להשתמש ברווחים",
     "min-length": "יש להזין לפחות {min} תווים",
-    "max-length": "עד {max} תו | עד {max} תווים"
+    "max-length": "עד {max} תו | עד {max} תווים",
+    "invalid-number": "Must Be A Valid Number",
+    "whole-number": "Must Be A Whole Number",
+    "min-value": "Must Be At Least {min}",
+    "max-value": "Must Be At Most {max}"
   },
   "announcements": {
     "announcements": "הכרזות",

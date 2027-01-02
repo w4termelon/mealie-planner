@@ -387,6 +387,9 @@
     "applies-to-all-days": "Застосовується до всіх днів",
     "applies-on-days": "Застосовується на {0}сек",
     "meal-plan-settings": "Налаштування меню",
+    "auto-timeline-events": "Automatically Mark Planned Recipes as Made",
+    "auto-timeline-events-hint": "When this is on, Mealie adds each day's planned recipes to the Recipe Timeline and updates Last Made. You can always use I Made This.",
+    "preferences-load-failed": "Could not load household preferences.",
     "add-all-to-list": "Додати все до списку",
     "add-day-to-list": "Додати день до списку",
     "add-week-to-list": "Add Week to List",
@@ -1362,7 +1365,11 @@
     "invalid-url": "Має бути дійсною URL-адресою",
     "no-whitespace": "Пробіли заборонені",
     "min-length": "Повинно бути не менше ніж {min} символів ",
-    "max-length": "Має бути не більше {max} символу|Має бути не більше {max} символів"
+    "max-length": "Має бути не більше {max} символу|Має бути не більше {max} символів",
+    "invalid-number": "Must Be A Valid Number",
+    "whole-number": "Must Be A Whole Number",
+    "min-value": "Must Be At Least {min}",
+    "max-value": "Must Be At Most {max}"
   },
   "announcements": {
     "announcements": "Сповіщення",

@@ -10,26 +10,26 @@
       <v-card-text class="d-flex flex-wrap ga-3">
         <v-text-field v-model="draft.name" data-test="convenience-name" :label="$t('smart-planner.convenience.name')" hide-details style="max-width: 220px" />
         <v-text-field v-model="draft.brand" :label="$t('smart-planner.convenience.brand')" hide-details style="max-width: 200px" />
-        <v-text-field
-          v-model.number="draft.feeds"
-          type="number"
-          min="1"
+        <BaseNumberInput
+          v-model="draft.feeds"
+          integer
+          :min="1"
           :label="$t('smart-planner.convenience.feeds')"
           hide-details
           style="max-width: 120px"
         />
-        <v-text-field
-          v-model.number="draft.stock"
-          type="number"
-          min="0"
+        <BaseNumberInput
+          v-model="draft.stock"
+          integer
+          :min="0"
           :label="$t('smart-planner.convenience.stock')"
           hide-details
           style="max-width: 120px"
         />
-        <v-text-field
-          v-model.number="draft.minStock"
-          type="number"
-          min="0"
+        <BaseNumberInput
+          v-model="draft.minStock"
+          integer
+          :min="0"
           :label="$t('smart-planner.convenience.min-stock')"
           hide-details
           style="max-width: 140px"

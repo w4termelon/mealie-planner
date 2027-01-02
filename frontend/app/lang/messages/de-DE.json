@@ -387,6 +387,9 @@
     "applies-to-all-days": "Gilt an allen Tagen",
     "applies-on-days": "Gilt {0}s",
     "meal-plan-settings": "Essensplan-Einstellungen",
+    "auto-timeline-events": "Automatically Mark Planned Recipes as Made",
+    "auto-timeline-events-hint": "When this is on, Mealie adds each day's planned recipes to the Recipe Timeline and updates Last Made. You can always use I Made This.",
+    "preferences-load-failed": "Could not load household preferences.",
     "add-all-to-list": "Alle zur Einkaufsliste hinzufügen",
     "add-day-to-list": "Tag zur Einkaufsliste hinzufügen",
     "add-week-to-list": "Woche zur Einkaufsliste hinzufügen",
@@ -1362,7 +1365,11 @@
     "invalid-url": "Muss eine gültige URL sein",
     "no-whitespace": "Kein Leerzeichen erlaubt",
     "min-length": "Muss mindestens {min} Zeichen haben",
-    "max-length": "Darf maximal {max} Zeichen enthalten|Darf maximal {max} Zeichen enthalten"
+    "max-length": "Darf maximal {max} Zeichen enthalten|Darf maximal {max} Zeichen enthalten",
+    "invalid-number": "Must Be A Valid Number",
+    "whole-number": "Must Be A Whole Number",
+    "min-value": "Must Be At Least {min}",
+    "max-value": "Must Be At Most {max}"
   },
   "announcements": {
     "announcements": "Ankündigungen",

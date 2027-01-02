@@ -387,6 +387,9 @@
     "applies-to-all-days": "Tüm günler için geçerlidir",
     "applies-on-days": "{0} günlerine geçerlidir",
     "meal-plan-settings": "Öğün Planı Ayarları",
+    "auto-timeline-events": "Automatically Mark Planned Recipes as Made",
+    "auto-timeline-events-hint": "When this is on, Mealie adds each day's planned recipes to the Recipe Timeline and updates Last Made. You can always use I Made This.",
+    "preferences-load-failed": "Could not load household preferences.",
     "add-all-to-list": "Hepsini Listeye Ekle",
     "add-day-to-list": "Günü Listeye Ekle",
     "add-week-to-list": "Add Week to List",
@@ -1362,7 +1365,11 @@
     "invalid-url": "Geçerli Bir URL Olmalıdır",
     "no-whitespace": "Boşluklara İzin Verilmiyor",
     "min-length": "En Az {min} Karakter Olmalıdır",
-    "max-length": "En Fazla {max} Karakter Olmalıdır|En Fazla {max} Karakter Olmalıdır"
+    "max-length": "En Fazla {max} Karakter Olmalıdır|En Fazla {max} Karakter Olmalıdır",
+    "invalid-number": "Must Be A Valid Number",
+    "whole-number": "Must Be A Whole Number",
+    "min-value": "Must Be At Least {min}",
+    "max-value": "Must Be At Most {max}"
   },
   "announcements": {
     "announcements": "Duyurular",
